@@ -130,7 +130,7 @@ Release derlemesi, Linux x86_64, 4 çekirdekli sanal makine (Intel Xeon 2.60 GHz
 
 Tek toplama 1 ms'den kısa sürdü. `gui` özelliğiyle derlenen programda `serve` aynı CPU süresini, ama 7,4 MiB bellek kullandı. Değerler makineye, disk ve arayüz sayısına göre değişir. Güncel değerler `process_*` ölçümlerinden izlenebilir.
 
-Pencere aynı makinede, 1000x820 boyutunda ve 1 dakikalık aralık seçiliyken 56 saniye ölçüldü: bir çekirdeğin %3,9'u ve 149 MiB bellek. Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Pencere fare üzerinde gezerken yeniden çizildiği için o sırada daha çok CPU kullanır.
+Pencere aynı makinede, 1000x820 boyutunda ve 1 dakikalık aralık seçiliyken 56 saniye ölçüldü: bir çekirdeğin %3,9'u ve 149 MiB bellek. Geçmiş dolduktan sonra 15 dakikalık aralıkta aynı ölçüm %8,7 ve 165 MiB verdi. Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Pencere fare üzerinde gezerken yeniden çizildiği için o sırada daha çok CPU kullanır.
 
 ## Sınırlar
 
