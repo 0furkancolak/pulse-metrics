@@ -4,19 +4,30 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::cli::ServeOptions;
-use crate::collector::Collector;
+use crate::cli::{OnceOptions, OutputFormat, ServeOptions};
+use crate::collector::{Collector, ProcessScope};
 use crate::page::LatestPage;
-use crate::{prometheus, server, summary};
+use crate::ranking::TopProcesses;
+use crate::{json, prometheus, server, summary};
 
 /// CPU usage is a difference between two readings, so the first snapshot needs a measuring window.
 const FIRST_CPU_WINDOW: Duration = Duration::from_millis(500);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
 
-pub fn print_summary() -> io::Result<()> {
-    let mut collector = Collector::new()?;
+pub fn print_once(options: &OnceOptions) -> io::Result<()> {
+    let scope = match options.top_processes {
+        Some(_) => ProcessScope::All,
+        None => ProcessScope::OwnOnly,
+    };
+    let mut collector = Collector::new(scope)?;
     thread::sleep(FIRST_CPU_WINDOW);
-    print(&summary::render(&collector.collect()))
+    let snapshot = collector.collect();
+    let top = options.top_processes.zip(snapshot.processes.as_deref());
+    let top = top.map(|(count, processes)| TopProcesses::new(processes, count));
+    print(&match options.format {
+        OutputFormat::Text => summary::render(&snapshot, top.as_ref()),
+        OutputFormat::Json => json::render(&snapshot, top.as_ref()),
+    })
 }
 
 /// Collects on the calling thread until the process is stopped. Clients are answered by other
@@ -25,7 +36,7 @@ pub fn serve(options: &ServeOptions) -> io::Result<()> {
     let listener = bind(options.listen)?;
     let address = listener.local_addr()?;
 
-    let mut collector = Collector::new()?;
+    let mut collector = Collector::new(ProcessScope::OwnOnly)?;
     thread::sleep(FIRST_CPU_WINDOW);
     let page = Arc::new(LatestPage::new(prometheus::render(&collector.collect())));
     server::start(listener, Arc::clone(&page), CLIENT_TIMEOUT)?;

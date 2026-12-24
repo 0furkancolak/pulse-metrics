@@ -22,9 +22,12 @@ fn serve_accepts_options() {
 
 #[test]
 fn simple_commands_are_recognised() {
-    assert_eq!(parse_words("once"), Ok(Command::Once));
+    assert_eq!(parse_words("once"), Ok(Command::Once(OnceOptions::default())));
+    assert_eq!(parse_words("gui"), Ok(Command::Gui));
     assert_eq!(parse_words("--help"), Ok(Command::Help));
-    assert_eq!(parse_words("serve -h"), Ok(Command::Help));
+    for command in ["serve", "once", "gui"] {
+        assert_eq!(parse_words(&format!("{command} -h")), Ok(Command::Help));
+    }
     assert_eq!(parse_words("-V"), Ok(Command::Version));
 }
 
@@ -53,7 +56,23 @@ fn incomplete_or_unknown_arguments_are_rejected() {
     assert_eq!(parse_words(""), Err(UsageError::MissingCommand));
     assert_eq!(parse_words("serve --listen"), Err(UsageError::MissingValue("--listen")));
     assert_eq!(parse_words("serve --interval"), Err(UsageError::MissingValue("--interval")));
-    for (line, unknown) in [("watch", "watch"), ("once twice", "twice"), ("serve --port", "--port")] {
+    for (line, unknown) in
+        [("watch", "watch"), ("once twice", "twice"), ("gui now", "now"), ("serve --port", "--port")]
+    {
         assert_eq!(parse_words(line), Err(UsageError::UnknownArgument(unknown.into())));
+    }
+}
+
+#[test]
+fn once_accepts_options() {
+    let expected = OnceOptions { format: OutputFormat::Json, top_processes: Some(5) };
+    assert_eq!(parse_words("once --json --top 5"), Ok(Command::Once(expected)));
+}
+
+#[test]
+fn process_counts_outside_the_range_are_rejected() {
+    assert_eq!(parse_words("once --top"), Err(UsageError::MissingValue("--top")));
+    for value in ["0", "101", "-1", "many"] {
+        assert_eq!(parse_words(&format!("once --top {value}")), Err(UsageError::InvalidTop(value.into())));
     }
 }

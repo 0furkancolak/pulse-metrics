@@ -4,13 +4,27 @@ pub mod fixture;
 /// Everything measured in one collection.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
+    /// Missing when the operating system does not report it.
+    pub load: Option<LoadAverage>,
+    pub uptime_seconds: Option<u64>,
     pub cpu: Cpu,
     pub memory: Memory,
     pub filesystems: Vec<Filesystem>,
+    pub drives: Vec<Drive>,
     pub networks: Vec<Network>,
     /// Missing when the operating system refuses to describe the agent's own process.
     pub agent: Option<AgentUsage>,
+    /// Every process, or `None` when the collector was not asked for them.
+    pub processes: Option<Vec<Process>>,
     pub collection: Collection,
+}
+
+/// Average number of runnable processes over the last 1, 5 and 15 minutes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LoadAverage {
+    pub one_minute: f64,
+    pub five_minutes: f64,
+    pub fifteen_minutes: f64,
 }
 
 /// Ratios are between 0 and 1.
@@ -35,6 +49,14 @@ pub struct Filesystem {
     pub fstype: String,
     pub size_bytes: u64,
     pub available_bytes: u64,
+}
+
+/// Totals since the machine started.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drive {
+    pub device: String,
+    pub read_bytes: u64,
+    pub written_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -63,4 +85,14 @@ pub struct Collection {
     pub completed: u64,
     pub duration_seconds: f64,
     pub finished_at_unix_seconds: f64,
+}
+
+/// Command lines are left out on purpose, because they can contain passwords.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Process {
+    pub pid: u32,
+    pub name: String,
+    /// 1 means one fully used logical CPU.
+    pub cpu_ratio: f64,
+    pub resident_bytes: u64,
 }

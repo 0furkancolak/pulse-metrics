@@ -15,6 +15,8 @@ fn page_is_a_valid_exposition_with_every_measurement() {
     let page = RunningAgent::start().scrape();
     for name in [
         "host_cpu_usage_ratio{",
+        "host_load1 ",
+        "host_uptime_seconds ",
         "host_memory_total_bytes ",
         "host_network_receive_bytes_total{",
         "process_resident_memory_bytes ",

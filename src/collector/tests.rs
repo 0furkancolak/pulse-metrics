@@ -14,7 +14,7 @@ fn filesystem(device: &str, mountpoint: &str, size_bytes: u64) -> Filesystem {
 
 #[test]
 fn collects_real_values() {
-    let mut collector = Collector::new().unwrap();
+    let mut collector = Collector::new(ProcessScope::OwnOnly).unwrap();
     thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
     let snapshot = collector.collect();
 
@@ -23,6 +23,9 @@ fn collects_real_values() {
     assert!(snapshot.memory.total_bytes > 0);
     assert!(snapshot.memory.available_bytes <= snapshot.memory.total_bytes);
     assert!(!snapshot.networks.is_empty());
+    assert!(snapshot.load.is_some());
+    assert!(snapshot.uptime_seconds.unwrap() > 0);
+    assert_eq!(snapshot.processes, None);
     assert!(snapshot.agent.unwrap().resident_bytes > 0);
     assert_eq!(snapshot.collection.completed, 1);
     assert_eq!(collector.collect().collection.completed, 2);
@@ -52,4 +55,25 @@ fn a_problem_is_reported_once_each_time_it_starts() {
     let mut problem = OngoingProblem::default();
     let reports = [false, true, true, false, true].map(|present| problem.has_just_started(present));
     assert_eq!(reports, [false, true, false, false, true]);
+}
+
+#[test]
+fn all_processes_include_this_busy_one() {
+    let mut collector = Collector::new(ProcessScope::All).unwrap();
+    let started = Instant::now();
+    while started.elapsed() < sysinfo::MINIMUM_CPU_UPDATE_INTERVAL * 2 {
+        std::hint::spin_loop();
+    }
+    let processes = collector.collect().processes.unwrap();
+    let own = processes.iter().find(|process| process.pid == std::process::id()).unwrap();
+    assert!(own.cpu_ratio > 0.1);
+    assert!(own.resident_bytes > 0);
+    assert!(!own.name.is_empty());
+}
+
+#[test]
+fn process_usage_is_cpu_time_per_elapsed_time() {
+    assert_eq!(processes::cpu_ratio(500, 2.0), 0.25);
+    assert_eq!(processes::cpu_ratio(4000, 2.0), 2.0);
+    assert_eq!(processes::cpu_ratio(500, 0.0), 0.0);
 }

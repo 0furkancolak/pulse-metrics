@@ -1,23 +1,36 @@
-use crate::snapshot::{AgentUsage, Cpu, Filesystem, Memory, Network, Snapshot};
+use crate::ranking::TopProcesses;
+use crate::snapshot::{AgentUsage, Cpu, Drive, Filesystem, LoadAverage, Memory, Network, Process, Snapshot};
+use crate::units::{format_bytes, format_duration, printable};
 
 #[cfg(test)]
 mod tests;
 
-const UNITS: [&str; 5] = ["KiB", "MiB", "GiB", "TiB", "PiB"];
-const UNIT_STEP: f64 = 1024.0;
-
 /// Renders a snapshot for people.
-pub fn render(snapshot: &Snapshot) -> String {
+pub fn render(snapshot: &Snapshot, top: Option<&TopProcesses>) -> String {
     let mut lines = vec![cpu_line(&snapshot.cpu)];
+    lines.extend(snapshot.load.as_ref().map(load_line));
+    lines.extend(snapshot.uptime_seconds.map(|seconds| format!("Uptime   {}", format_duration(seconds))));
     lines.extend(memory_lines(&snapshot.memory));
     lines.extend(filesystem_lines(&snapshot.filesystems));
+    lines.extend(drive_lines(&snapshot.drives));
     lines.extend(network_lines(&snapshot.networks));
+    if let Some(top) = top {
+        lines.extend(section("Top processes by CPU", top.by_cpu.iter().map(process_row)));
+        lines.extend(section("Top processes by memory", top.by_memory.iter().map(process_row)));
+    }
     lines.extend(snapshot.agent.as_ref().map(agent_line));
     lines.join("\n") + "\n"
 }
 
 fn cpu_line(cpu: &Cpu) -> String {
     format!("CPU      {:.1}% busy on {} logical CPUs", cpu.average_ratio * 100.0, cpu.core_ratios.len())
+}
+
+fn load_line(load: &LoadAverage) -> String {
+    format!(
+        "Load     {:.2} {:.2} {:.2} (1, 5, 15 minutes)",
+        load.one_minute, load.five_minutes, load.fifteen_minutes
+    )
 }
 
 fn memory_lines(memory: &Memory) -> [String; 2] {
@@ -43,6 +56,14 @@ fn filesystem_lines(filesystems: &[Filesystem]) -> Vec<String> {
     section("Disks", rows)
 }
 
+fn drive_lines(drives: &[Drive]) -> Vec<String> {
+    let rows = drives.iter().map(|drive| {
+        let (read, written) = (format_bytes(drive.read_bytes), format_bytes(drive.written_bytes));
+        format!("  {}  read {read}, written {written}", printable(&drive.device))
+    });
+    section("Disk activity (totals since the machine started)", rows)
+}
+
 fn network_lines(networks: &[Network]) -> Vec<String> {
     let rows = networks.iter().map(|network| {
         format!(
@@ -54,6 +75,17 @@ fn network_lines(networks: &[Network]) -> Vec<String> {
         )
     });
     section("Network (totals since the interface came up)", rows)
+}
+
+/// The name comes last because its length varies.
+fn process_row(process: &Process) -> String {
+    format!(
+        "  {:>7}  {:>6.1}%  {:>10}  {}",
+        process.pid,
+        process.cpu_ratio * 100.0,
+        format_bytes(process.resident_bytes),
+        printable(&process.name)
+    )
 }
 
 fn section(title: &str, rows: impl ExactSizeIterator<Item = String>) -> Vec<String> {
@@ -69,25 +101,4 @@ fn agent_line(agent: &AgentUsage) -> String {
         agent.cpu_seconds,
         format_bytes(agent.resident_bytes)
     )
-}
-
-fn format_bytes(bytes: u64) -> String {
-    let mut value = bytes as f64;
-    let mut unit = "B";
-    for larger_unit in UNITS {
-        if value < UNIT_STEP {
-            break;
-        }
-        value /= UNIT_STEP;
-        unit = larger_unit;
-    }
-    if unit == "B" { format!("{bytes} B") } else { format!("{value:.1} {unit}") }
-}
-
-/// Volume names come from whoever formatted the disk, so control characters must not reach the
-/// terminal.
-fn printable(name: &str) -> String {
-    name.chars()
-        .map(|character| if character.is_control() { char::REPLACEMENT_CHARACTER } else { character })
-        .collect()
 }

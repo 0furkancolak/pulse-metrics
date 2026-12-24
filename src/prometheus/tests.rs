@@ -10,6 +10,15 @@ fn assert_line(text: &str, line: &str) {
 fn every_measurement_has_its_unit_type_and_value() {
     let text = render(&sample_snapshot());
     for line in [
+        "# TYPE host_load1 gauge",
+        "host_load1 0.5",
+        "host_load5 1.25",
+        "host_load15 2",
+        "# TYPE host_uptime_seconds gauge",
+        "host_uptime_seconds 93784",
+        "# TYPE host_disk_read_bytes_total counter",
+        r#"host_disk_read_bytes_total{device="/dev/sda1"} 3145728"#,
+        r#"host_disk_written_bytes_total{device="/dev/sda1"} 5242880"#,
         "# TYPE host_cpu_usage_ratio gauge",
         r#"host_cpu_usage_ratio{cpu="1"} 0.5"#,
         "# TYPE host_memory_available_bytes gauge",
@@ -42,7 +51,15 @@ fn awkward_mountpoints_stay_on_one_escaped_line() {
 }
 
 #[test]
-fn unknown_agent_usage_is_omitted_instead_of_reported_as_zero() {
-    let snapshot = Snapshot { agent: None, ..sample_snapshot() };
-    assert!(!render(&snapshot).contains("process_"));
+fn unknown_values_are_omitted_instead_of_reported_as_zero() {
+    let snapshot = Snapshot { agent: None, load: None, uptime_seconds: None, ..sample_snapshot() };
+    let text = render(&snapshot);
+    for name in ["process_", "host_load", "host_uptime"] {
+        assert!(!text.contains(name), "{name} should be missing");
+    }
+}
+
+#[test]
+fn process_names_are_never_exposed() {
+    assert!(!render(&sample_snapshot()).contains("large"));
 }
