@@ -1,0 +1,105 @@
+mod exposition;
+#[cfg(test)]
+mod tests;
+
+use crate::snapshot::{AgentUsage, Collection, Cpu, Filesystem, Memory, Network, Snapshot};
+use exposition::{Exposition, Kind, Label};
+
+/// Renders every metric in the Prometheus text exposition format.
+pub fn render(snapshot: &Snapshot) -> String {
+    let mut out = Exposition::default();
+    write_cpu(&mut out, &snapshot.cpu);
+    write_memory(&mut out, &snapshot.memory);
+    write_filesystems(&mut out, &snapshot.filesystems);
+    write_networks(&mut out, &snapshot.networks);
+    if let Some(agent) = &snapshot.agent {
+        write_agent(&mut out, agent);
+    }
+    write_collection(&mut out, &snapshot.collection);
+    out.into_text()
+}
+
+fn write_cpu(out: &mut Exposition, cpu: &Cpu) {
+    let samples =
+        cpu.core_ratios.iter().enumerate().map(|(index, ratio)| (vec![("cpu", index.to_string())], ratio));
+    out.family(
+        Kind::Gauge,
+        "host_cpu_usage_ratio",
+        "Share of time each logical CPU was busy since the previous collection, 0 to 1.",
+        samples,
+    );
+}
+
+fn write_memory(out: &mut Exposition, memory: &Memory) {
+    out.gauge("host_memory_total_bytes", "Physical memory size.", memory.total_bytes);
+    out.gauge(
+        "host_memory_available_bytes",
+        "Memory that can be used without swapping.",
+        memory.available_bytes,
+    );
+    out.gauge("host_swap_total_bytes", "Swap space size.", memory.swap_total_bytes);
+    out.gauge("host_swap_free_bytes", "Unused swap space.", memory.swap_free_bytes);
+}
+
+fn write_filesystems(out: &mut Exposition, filesystems: &[Filesystem]) {
+    let samples = |value: fn(&Filesystem) -> u64| {
+        filesystems.iter().map(move |filesystem| (filesystem_labels(filesystem), value(filesystem)))
+    };
+    out.family(
+        Kind::Gauge,
+        "host_filesystem_size_bytes",
+        "Filesystem size.",
+        samples(|filesystem| filesystem.size_bytes),
+    );
+    out.family(
+        Kind::Gauge,
+        "host_filesystem_available_bytes",
+        "Space available to unprivileged users.",
+        samples(|filesystem| filesystem.available_bytes),
+    );
+}
+
+fn filesystem_labels(filesystem: &Filesystem) -> Vec<Label> {
+    vec![
+        ("device", filesystem.device.clone()),
+        ("fstype", filesystem.fstype.clone()),
+        ("mountpoint", filesystem.mountpoint.clone()),
+    ]
+}
+
+fn write_networks(out: &mut Exposition, networks: &[Network]) {
+    let mut write = |name, help, value: fn(&Network) -> u64| {
+        let samples =
+            networks.iter().map(|network| (vec![("interface", network.interface.clone())], value(network)));
+        out.family(Kind::Counter, name, help, samples);
+    };
+    write("host_network_receive_bytes_total", "Bytes received.", |n| n.received.bytes);
+    write("host_network_transmit_bytes_total", "Bytes transmitted.", |n| n.transmitted.bytes);
+    write("host_network_receive_packets_total", "Packets received.", |n| n.received.packets);
+    write("host_network_transmit_packets_total", "Packets transmitted.", |n| n.transmitted.packets);
+    write("host_network_receive_errors_total", "Receive errors.", |n| n.received.errors);
+    write("host_network_transmit_errors_total", "Transmit errors.", |n| n.transmitted.errors);
+}
+
+fn write_agent(out: &mut Exposition, agent: &AgentUsage) {
+    out.counter(
+        "process_cpu_seconds_total",
+        "User and system CPU time spent by this agent.",
+        agent.cpu_seconds,
+    );
+    out.gauge("process_resident_memory_bytes", "Resident memory of this agent.", agent.resident_bytes);
+}
+
+fn write_collection(out: &mut Exposition, collection: &Collection) {
+    out.counter("metrics_agent_collections_total", "Completed collections.", collection.completed);
+    out.gauge(
+        "metrics_agent_collection_duration_seconds",
+        "Time the last collection took.",
+        collection.duration_seconds,
+    );
+    out.gauge(
+        "metrics_agent_last_collection_timestamp_seconds",
+        "Unix time when the last collection finished.",
+        collection.finished_at_unix_seconds,
+    );
+}

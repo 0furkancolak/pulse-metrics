@@ -1,0 +1,9 @@
+[package]
+name = "metrics-agent"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Collects CPU, memory, disk and network metrics and serves them to Prometheus"
+
+[dependencies]
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "network"] }
