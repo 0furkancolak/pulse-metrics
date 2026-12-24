@@ -92,6 +92,7 @@ Tek toplama yaklaşık 0,5 ms sürdü. Değerler makineye, disk ve arayüz sayı
 
 - **macOS'ta denenmedi.** Kod `aarch64-apple-darwin` hedefi için `cargo clippy` denetiminden geçiyor, ancak bir Mac'te bağlanmadı, çalıştırılmadı ve kaynak kullanımı ölçülmedi. Platforma özgü okumaları `sysinfo` yapar, bu repoda platforma özgü kod yoktur.
 - APFS birimleri aynı alanı paylaştığı için macOS'ta birimlerin boş alanlarını toplamak yanıltıcı olabilir.
+- Linux'ta aynı diskin bind mount'u ayrı bir dosya sistemi olarak listelenir. Bütün dosya sistemlerini toplamak o diski birden fazla kez sayar. Toplam gerekiyorsa `device` etiketi başına tek değer alınabilir: `sum(max by (instance, device) (host_filesystem_size_bytes))`.
 - Linux'ta `tmpfs`, `squashfs`, NFS ve CIFS gibi dosya sistemleri listelenmez. Listelenen bir dosya sistemi yanıt vermezse toplama bekler ve eski sayfa sunulmaya devam eder. Bu durum `pulse_metrics_last_collection_timestamp_seconds` ile fark edilebilir.
 - Linux'ta adı geçerli UTF-8 olmayan tek bir bağlama noktası bütün dosya sistemlerinin kaybolmasına yol açar, çünkü `sysinfo` bağlama listesini okuyamayınca boş liste döndürür. Dosya sistemi bulunamadığında program stderr'e bir kez uyarı yazar, disk ölçümleri sayfada yer almaz ve diğer ölçümler sürer. İlgili bağlama noktası kaldırılınca disk ölçümleri geri gelir.
 - Container içinde bellek ve CPU değerleri container sınırını değil, makineyi gösterir.
