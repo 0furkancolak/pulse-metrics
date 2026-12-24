@@ -1,11 +1,16 @@
 mod agent;
 mod cli;
 mod collector;
+#[cfg_attr(not(feature = "gui"), path = "gui_unavailable.rs")]
+mod gui;
+mod json;
 mod page;
 mod prometheus;
+mod ranking;
 mod server;
 mod snapshot;
 mod summary;
+mod units;
 
 use std::env;
 use std::process::ExitCode;
@@ -26,8 +31,9 @@ fn main() -> ExitCode {
     };
 
     let result = match command {
-        Command::Once => agent::print_summary(),
+        Command::Once(options) => agent::print_once(&options),
         Command::Serve(options) => agent::serve(&options),
+        Command::Gui => gui::run(),
         Command::Help => agent::print(cli::USAGE),
         Command::Version => agent::print(concat!("pulse-metrics ", env!("CARGO_PKG_VERSION"), "\n")),
     };
