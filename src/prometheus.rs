@@ -91,14 +91,14 @@ fn write_agent(out: &mut Exposition, agent: &AgentUsage) {
 }
 
 fn write_collection(out: &mut Exposition, collection: &Collection) {
-    out.counter("metrics_agent_collections_total", "Completed collections.", collection.completed);
+    out.counter("pulse_metrics_collections_total", "Completed collections.", collection.completed);
     out.gauge(
-        "metrics_agent_collection_duration_seconds",
+        "pulse_metrics_collection_duration_seconds",
         "Time the last collection took.",
         collection.duration_seconds,
     );
     out.gauge(
-        "metrics_agent_last_collection_timestamp_seconds",
+        "pulse_metrics_last_collection_timestamp_seconds",
         "Unix time when the last collection finished.",
         collection.finished_at_unix_seconds,
     );

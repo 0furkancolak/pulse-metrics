@@ -1,7 +1,7 @@
 use std::process::{Command, Output, Stdio};
 
 fn agent() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_metrics-agent"))
+    Command::new(env!("CARGO_BIN_EXE_pulse-metrics"))
 }
 
 fn run(args: &[&str]) -> Output {
@@ -39,5 +39,5 @@ fn bad_arguments_explain_themselves() {
 #[test]
 fn help_and_version_go_to_stdout() {
     assert!(run(&["--help"]).stdout.starts_with(b"Usage:"));
-    assert!(run(&["--version"]).stdout.starts_with(b"metrics-agent "));
+    assert!(run(&["--version"]).stdout.starts_with(b"pulse-metrics "));
 }

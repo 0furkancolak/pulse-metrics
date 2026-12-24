@@ -25,9 +25,9 @@ fn every_measurement_has_its_unit_type_and_value() {
         "# TYPE process_cpu_seconds_total counter",
         "process_cpu_seconds_total 0.25",
         "process_resident_memory_bytes 5242880",
-        "metrics_agent_collections_total 7",
-        "metrics_agent_collection_duration_seconds 0.0000005",
-        "metrics_agent_last_collection_timestamp_seconds 1700000000.5",
+        "pulse_metrics_collections_total 7",
+        "pulse_metrics_collection_duration_seconds 0.0000005",
+        "pulse_metrics_last_collection_timestamp_seconds 1700000000.5",
     ] {
         assert_line(&text, line);
     }

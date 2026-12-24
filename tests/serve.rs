@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use support::{RunningAgent, agent_command, sample_value};
 
-const COLLECTIONS: &str = "metrics_agent_collections_total";
+const COLLECTIONS: &str = "pulse_metrics_collections_total";
 
 #[test]
 fn page_is_a_valid_exposition_with_every_measurement() {

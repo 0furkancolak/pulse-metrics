@@ -1,4 +1,4 @@
-# metrics-agent
+# pulse-metrics
 
 CPU, bellek, disk ve ağ ölçümlerini toplayan küçük bir Rust programı. İki şekilde kullanılabilir:
 
@@ -11,7 +11,7 @@ Derlemek için Rust 1.95 veya üstü gerekir.
 
 ```console
 $ cargo build --release --locked
-$ ./target/release/metrics-agent once
+$ ./target/release/pulse-metrics once
 CPU      0.5% busy on 4 logical CPUs
 Memory   15.3 GiB available of 15.7 GiB
 Swap     none
@@ -26,7 +26,7 @@ Agent    0.00 s CPU time, 2.6 MiB resident memory
 (Çıktı kısaltılmıştır.)
 
 ```console
-$ ./target/release/metrics-agent serve
+$ ./target/release/pulse-metrics serve
 listening on http://127.0.0.1:9185/metrics, collecting every 5s
 
 $ curl -s http://127.0.0.1:9185/metrics | grep receive_bytes
@@ -47,7 +47,7 @@ Prometheus tarafındaki ayar şöyle yazılabilir:
 
 ```yaml
 scrape_configs:
-  - job_name: metrics-agent
+  - job_name: pulse-metrics
     static_configs:
       - targets: ["127.0.0.1:9185"]
 ```
@@ -65,9 +65,9 @@ scrape_configs:
 | `host_network_receive_errors_total`, `host_network_transmit_errors_total` | counter | `interface` |
 | `process_cpu_seconds_total` (programın kendisi) | counter | |
 | `process_resident_memory_bytes` (programın kendisi) | gauge | |
-| `metrics_agent_collections_total` | counter | |
-| `metrics_agent_collection_duration_seconds` | gauge | |
-| `metrics_agent_last_collection_timestamp_seconds` | gauge | |
+| `pulse_metrics_collections_total` | counter | |
+| `pulse_metrics_collection_duration_seconds` | gauge | |
+| `pulse_metrics_last_collection_timestamp_seconds` | gauge | |
 
 ## Nasıl çalışır
 
@@ -92,7 +92,7 @@ Tek toplama yaklaşık 0,5 ms sürdü. Değerler makineye, disk ve arayüz sayı
 
 - **macOS'ta denenmedi.** Kod `aarch64-apple-darwin` hedefi için `cargo clippy` denetiminden geçiyor, ancak bir Mac'te bağlanmadı, çalıştırılmadı ve kaynak kullanımı ölçülmedi. Platforma özgü okumaları `sysinfo` yapar, bu repoda platforma özgü kod yoktur.
 - APFS birimleri aynı alanı paylaştığı için macOS'ta birimlerin boş alanlarını toplamak yanıltıcı olabilir.
-- Linux'ta `tmpfs`, `squashfs`, NFS ve CIFS gibi dosya sistemleri listelenmez. Listelenen bir dosya sistemi yanıt vermezse toplama bekler ve eski sayfa sunulmaya devam eder. Bu durum `metrics_agent_last_collection_timestamp_seconds` ile fark edilebilir.
+- Linux'ta `tmpfs`, `squashfs`, NFS ve CIFS gibi dosya sistemleri listelenmez. Listelenen bir dosya sistemi yanıt vermezse toplama bekler ve eski sayfa sunulmaya devam eder. Bu durum `pulse_metrics_last_collection_timestamp_seconds` ile fark edilebilir.
 - Container içinde bellek ve CPU değerleri container sınırını değil, makineyi gösterir.
 - Disk okuma/yazma hızı, yük ortalaması, sıcaklık ve süreç listesi yoktur. CPU için birikimli sayaç yerine son aralığın oranı verilir, bu yüzden iki istek arasındaki kısa sıçramalar kaçabilir.
 - Kimlik doğrulama ve TLS yoktur. `--listen` ile yerel olmayan bir adres verilirse program uyarı yazar ama çalışır.

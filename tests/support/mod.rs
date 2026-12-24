@@ -8,10 +8,10 @@ const EXIT_LIMIT: Duration = Duration::from_secs(10);
 const READ_LIMIT: Duration = Duration::from_secs(30);
 
 pub fn agent_command() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_metrics-agent"))
+    Command::new(env!("CARGO_BIN_EXE_pulse-metrics"))
 }
 
-/// A running `metrics-agent serve`, killed when the test ends for any reason.
+/// A running `pulse-metrics serve`, killed when the test ends for any reason.
 pub struct RunningAgent {
     child: Child,
     pub address: SocketAddr,

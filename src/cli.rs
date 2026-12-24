@@ -12,8 +12,8 @@ const MAX_INTERVAL_SECONDS: u64 = 3600;
 
 pub const USAGE: &str = "\
 Usage:
-  metrics-agent once                 Print a readable summary and exit
-  metrics-agent serve [OPTIONS]      Collect periodically and serve /metrics
+  pulse-metrics once                 Print a readable summary and exit
+  pulse-metrics serve [OPTIONS]      Collect periodically and serve /metrics
 
 Options for serve:
   --listen <IP:PORT>     Address to listen on (default 127.0.0.1:9185, port 0 picks a free one)

@@ -29,7 +29,7 @@ fn main() -> ExitCode {
         Command::Once => agent::print_summary(),
         Command::Serve(options) => agent::serve(&options),
         Command::Help => agent::print(cli::USAGE),
-        Command::Version => agent::print(concat!("metrics-agent ", env!("CARGO_PKG_VERSION"), "\n")),
+        Command::Version => agent::print(concat!("pulse-metrics ", env!("CARGO_PKG_VERSION"), "\n")),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
