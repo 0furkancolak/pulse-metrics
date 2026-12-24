@@ -93,10 +93,11 @@ Tek toplama yaklaşık 0,5 ms sürdü. Değerler makineye, disk ve arayüz sayı
 - **macOS'ta denenmedi.** Kod `aarch64-apple-darwin` hedefi için `cargo clippy` denetiminden geçiyor, ancak bir Mac'te bağlanmadı, çalıştırılmadı ve kaynak kullanımı ölçülmedi. Platforma özgü okumaları `sysinfo` yapar, bu repoda platforma özgü kod yoktur.
 - APFS birimleri aynı alanı paylaştığı için macOS'ta birimlerin boş alanlarını toplamak yanıltıcı olabilir.
 - Linux'ta `tmpfs`, `squashfs`, NFS ve CIFS gibi dosya sistemleri listelenmez. Listelenen bir dosya sistemi yanıt vermezse toplama bekler ve eski sayfa sunulmaya devam eder. Bu durum `pulse_metrics_last_collection_timestamp_seconds` ile fark edilebilir.
+- Linux'ta adı geçerli UTF-8 olmayan tek bir bağlama noktası bütün dosya sistemlerinin kaybolmasına yol açar, çünkü `sysinfo` bağlama listesini okuyamayınca boş liste döndürür. Dosya sistemi bulunamadığında program stderr'e bir kez uyarı yazar, disk ölçümleri sayfada yer almaz ve diğer ölçümler sürer. İlgili bağlama noktası kaldırılınca disk ölçümleri geri gelir.
 - Container içinde bellek ve CPU değerleri container sınırını değil, makineyi gösterir.
 - Disk okuma/yazma hızı, yük ortalaması, sıcaklık ve süreç listesi yoktur. CPU için birikimli sayaç yerine son aralığın oranı verilir, bu yüzden iki istek arasındaki kısa sıçramalar kaçabilir.
 - Kimlik doğrulama ve TLS yoktur. `--listen` ile yerel olmayan bir adres verilirse program uyarı yazar ama çalışır.
-- Aynı anda dört istemci yanıtlanır, diğerleri sırada bekler. Dört yavaş istemci diğer istekleri yaklaşık 10 saniye bekletebilir, toplamayı etkilemez.
+- Aynı anda dört istemci yanıtlanır, diğerleri sırada bekler. Bağlanıp istek göndermeyen her istemci bir iş parçacığını yaklaşık 5 saniye meşgul eder, bu yüzden sessiz istemci sayısı arttıkça diğer kazımalar daha çok gecikir: 20 sessiz istemciyle bir kazımanın 28 saniye beklediği ölçüldü. Prometheus'un varsayılan 10 saniyelik süresi bu durumda aşılabilir. Toplama etkilenmez.
 - Her bağlantıda tek istek yanıtlanır (`Connection: close`), sıkıştırma ve OpenMetrics biçimi yoktur.
 - Ölçümler saklanmaz, program yalnızca son değerleri tutar.
 - `--listen` yalnızca IP adresi kabul eder, `localhost` gibi adlar çözülmez.

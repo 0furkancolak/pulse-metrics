@@ -46,3 +46,10 @@ fn percentages_become_ratios() {
     assert_eq!(percent_to_ratio(25.0), 0.25);
     assert_eq!(percent_to_ratio(100.4), 1.0);
 }
+
+#[test]
+fn a_problem_is_reported_once_each_time_it_starts() {
+    let mut problem = OngoingProblem::default();
+    let reports = [false, true, true, false, true].map(|present| problem.has_just_started(present));
+    assert_eq!(reports, [false, true, false, false, true]);
+}

@@ -7,18 +7,23 @@ use sysinfo::{
     Disk, DiskRefreshKind, Disks, NetworkData, Networks, Pid, ProcessRefreshKind, ProcessesToUpdate, System,
 };
 
+use crate::agent;
 use crate::snapshot::{AgentUsage, Collection, Cpu, Filesystem, Memory, Network, Snapshot, Traffic};
 
 #[cfg(test)]
 mod tests;
 
 const MILLISECONDS_PER_SECOND: f64 = 1000.0;
+/// `sysinfo` returns an empty list, not an error, when it cannot read the Linux mount table.
+const NO_FILESYSTEMS_WARNING: &str = "warning: no filesystems found, so disk usage is missing \
+    (on Linux, one mount point whose name is not valid UTF-8 hides all of them)";
 
 pub struct Collector {
     system: System,
     disks: Disks,
     networks: Networks,
     own_pid: Option<Pid>,
+    missing_filesystems: OngoingProblem,
     completed: u64,
 }
 
@@ -32,6 +37,7 @@ impl Collector {
             disks: Disks::new().map_err(io::Error::other)?,
             networks: Networks::new().map_err(io::Error::other)?,
             own_pid: sysinfo::get_current_pid().ok(),
+            missing_filesystems: OngoingProblem::default(),
             completed: 0,
         })
     }
@@ -73,7 +79,11 @@ impl Collector {
 
     fn read_filesystems(&mut self) -> Vec<Filesystem> {
         self.disks.refresh_specifics(true, DiskRefreshKind::nothing().with_storage());
-        unique_by_mountpoint(self.disks.iter().map(describe_disk))
+        let filesystems = unique_by_mountpoint(self.disks.iter().map(describe_disk));
+        if self.missing_filesystems.has_just_started(filesystems.is_empty()) {
+            agent::log(NO_FILESYSTEMS_WARNING);
+        }
+        filesystems
     }
 
     fn read_networks(&mut self) -> Vec<Network> {
@@ -92,6 +102,19 @@ impl Collector {
             cpu_seconds: process.accumulated_cpu_time() as f64 / MILLISECONDS_PER_SECOND,
             resident_bytes: process.memory(),
         })
+    }
+}
+
+/// Lets a lasting problem be reported once instead of at every collection.
+#[derive(Default)]
+struct OngoingProblem {
+    present: bool,
+}
+
+impl OngoingProblem {
+    fn has_just_started(&mut self, present_now: bool) -> bool {
+        let present_before = std::mem::replace(&mut self.present, present_now);
+        present_now && !present_before
     }
 }
 
