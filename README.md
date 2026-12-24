@@ -76,7 +76,7 @@ $ cargo install --path . --locked --features gui
 $ pulse-metrics gui
 ```
 
-Ubuntu'da derlemek için `libxkbcommon-x11-dev` ve `libwayland-dev`, çalıştırmak için bir Vulkan sürücüsü (örneğin `libvulkan1` ve `mesa-vulkan-drivers`) gerekir.
+Ubuntu'da derlemek için `libfontconfig-dev`, `libxkbcommon-x11-dev` ve `libwayland-dev`, çalıştırmak için bir Vulkan sürücüsü (örneğin `libvulkan1` ve `mesa-vulkan-drivers`) gerekir.
 
 Pencere saniyede bir ölçer ve son 1, 5 veya 15 dakikayı gösterir. Fareyle bir grafiğin üzerine gelindiğinde bütün grafiklerde o ana ait değerler yazılır.
 
