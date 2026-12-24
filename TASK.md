@@ -1,4 +1,4 @@
-# metrics-agent
+# pulse-metrics
 
 CPU, RAM ve disk ölçümü toplar.
 
