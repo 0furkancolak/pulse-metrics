@@ -12,6 +12,10 @@ pub struct Snapshot {
     pub filesystems: Vec<Filesystem>,
     pub drives: Vec<Drive>,
     pub networks: Vec<Network>,
+    /// Empty when the machine has no readable sensors, as is usual for virtual ones.
+    pub temperatures: Vec<Temperature>,
+    /// Missing on machines without a battery.
+    pub battery: Option<Battery>,
     /// Missing when the operating system refuses to describe the agent's own process.
     pub agent: Option<AgentUsage>,
     /// Every process, or `None` when the collector was not asked for them.
@@ -40,6 +44,58 @@ pub struct Memory {
     pub available_bytes: u64,
     pub swap_total_bytes: u64,
     pub swap_free_bytes: u64,
+    /// Missing when the operating system does not report it.
+    pub pressure: Option<MemoryPressure>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MemoryPressure {
+    Normal,
+    /// Programs are slowed down by a lack of memory.
+    Warning,
+    /// Programs are mostly waiting for memory.
+    Critical,
+}
+
+impl MemoryPressure {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Warning => "warning",
+            Self::Critical => "critical",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Temperature {
+    pub sensor: String,
+    pub celsius: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Battery {
+    /// Between 0 and 1.
+    pub charge_ratio: f64,
+    pub state: BatteryState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BatteryState {
+    Charging,
+    Discharging,
+    /// Connected to power without charging, for example because it is full.
+    Idle,
+}
+
+impl BatteryState {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Charging => "charging",
+            Self::Discharging => "discharging",
+            Self::Idle => "idle",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -95,4 +151,5 @@ pub struct Process {
     /// 1 means one fully used logical CPU.
     pub cpu_ratio: f64,
     pub resident_bytes: u64,
+    pub running_seconds: u64,
 }

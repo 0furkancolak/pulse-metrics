@@ -69,3 +69,28 @@ fn a_client_that_leaves_early_gets_nothing() {
     assert_eq!(respond_to(""), None);
     assert_eq!(respond_to("GET /metrics HTTP/1.1\r\n"), None);
 }
+
+#[test]
+fn pages_are_compressed_for_clients_that_ask() {
+    let page = LatestPage::new(PAGE.repeat(1000));
+    let request = "GET /metrics HTTP/1.1\r\nACCEPT-encoding: br, gzip;q=0.5\r\n\r\n";
+    let response = respond(&mut Cursor::new(request), &page).unwrap().unwrap();
+    let head_length = find_end_of_head(&response).unwrap();
+    let head = str::from_utf8(&response[..head_length]).unwrap();
+    let body = &response[head_length + END_OF_HEAD.len()..];
+    assert!(head.contains("Content-Encoding: gzip\r\n"), "{head}");
+    assert!(head.contains(&format!("Content-Length: {}\r\n", body.len())), "{head}");
+    assert!(body.len() < PAGE.len() * 100);
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(body).read_to_string(&mut text).unwrap();
+    assert_eq!(text, PAGE.repeat(1000));
+}
+
+#[test]
+fn pages_stay_plain_for_everyone_else() {
+    for offer in ["identity", "gzip;q=0", "gzip; q=0.0", "gzip;q=x", "x-gzip2"] {
+        let request = format!("GET /metrics HTTP/1.1\r\nAccept-Encoding: {offer}\r\n\r\n");
+        let response = respond_to(&request).unwrap();
+        assert!(response.ends_with(PAGE) && !response.contains("Content-Encoding"), "{offer}: {response}");
+    }
+}

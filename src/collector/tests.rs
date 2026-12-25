@@ -77,3 +77,15 @@ fn process_usage_is_cpu_time_per_elapsed_time() {
     assert_eq!(processes::cpu_ratio(4000, 2.0), 2.0);
     assert_eq!(processes::cpu_ratio(500, 0.0), 0.0);
 }
+
+#[test]
+fn occasional_values_are_only_read_again_when_old() {
+    static READS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    fn source() -> u32 {
+        READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    }
+    let mut lasting = Occasional::new(source, Duration::from_secs(3600));
+    assert_eq!([lasting.read(), lasting.read()], [0, 0]);
+    let mut outdated = Occasional::new(source, Duration::ZERO);
+    assert_eq!([outdated.read(), outdated.read()], [1, 2]);
+}

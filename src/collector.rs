@@ -1,25 +1,35 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
 use std::io;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sysinfo::{
-    Disk, DiskRefreshKind, Disks, NetworkData, Networks, Pid, ProcessRefreshKind, ProcessesToUpdate, System,
+    Components, Disk, DiskRefreshKind, Disks, NetworkData, Networks, Pid, ProcessRefreshKind,
+    ProcessesToUpdate, System,
 };
 
+use occasional::Occasional;
 use processes::ProcessMeter;
 
 use crate::agent;
 use crate::snapshot::{
-    AgentUsage, Collection, Cpu, Filesystem, LoadAverage, Memory, Network, Process, Snapshot, Traffic,
+    AgentUsage, Battery, Collection, Cpu, Filesystem, LoadAverage, Memory, MemoryPressure, Network, Process,
+    Snapshot, Temperature, Traffic,
 };
 
 mod drives;
+mod occasional;
+mod power;
+mod pressure;
 mod processes;
+mod temperatures;
 #[cfg(test)]
 mod tests;
 
 const MILLISECONDS_PER_SECOND: f64 = 1000.0;
+/// On macOS these two start a small program, which is too much work for every collection.
+const BATTERY_INTERVAL: Duration = Duration::from_secs(30);
+const PRESSURE_INTERVAL: Duration = Duration::from_secs(5);
 /// `sysinfo` returns an empty list, not an error, when it cannot read the Linux mount table.
 const NO_FILESYSTEMS_WARNING: &str = "warning: no filesystems found, so disk usage is missing \
     (on Linux, one mount point whose name is not valid UTF-8 hides all of them)";
@@ -35,6 +45,10 @@ pub struct Collector {
     system: System,
     disks: Disks,
     networks: Networks,
+    /// Missing when the operating system refuses, sensors are not worth failing for.
+    components: Option<Components>,
+    battery: Occasional<Option<Battery>>,
+    pressure: Occasional<Option<MemoryPressure>>,
     own_pid: Option<Pid>,
     process_scope: ProcessScope,
     process_meter: ProcessMeter,
@@ -51,6 +65,9 @@ impl Collector {
             system,
             disks: Disks::new().map_err(io::Error::other)?,
             networks: Networks::new().map_err(io::Error::other)?,
+            components: Components::new().ok(),
+            battery: Occasional::new(power::read, BATTERY_INTERVAL),
+            pressure: Occasional::new(pressure::read, PRESSURE_INTERVAL),
             own_pid: sysinfo::get_current_pid().ok(),
             process_scope,
             process_meter: ProcessMeter::new(&HashMap::new()),
@@ -69,6 +86,8 @@ impl Collector {
         let filesystems = self.read_filesystems();
         let drives = drives::read(&self.disks);
         let networks = self.read_networks();
+        let temperatures = self.read_temperatures();
+        let battery = self.battery.read();
         self.refresh_processes();
         self.completed += 1;
 
@@ -85,6 +104,8 @@ impl Collector {
             filesystems,
             drives,
             networks,
+            temperatures,
+            battery,
             agent: self.own_usage(),
             processes: self.all_processes(),
             collection,
@@ -106,6 +127,7 @@ impl Collector {
             available_bytes: self.system.available_memory(),
             swap_total_bytes: self.system.total_swap(),
             swap_free_bytes: self.system.free_swap(),
+            pressure: self.pressure.read(),
         }
     }
 
@@ -124,6 +146,12 @@ impl Collector {
             self.networks.iter().map(|(name, data)| describe_network(name, data)).collect();
         networks.sort_by(|a, b| a.interface.cmp(&b.interface));
         networks
+    }
+
+    fn read_temperatures(&mut self) -> Vec<Temperature> {
+        let Some(components) = &mut self.components else { return Vec::new() };
+        components.refresh(true);
+        temperatures::read(components)
     }
 
     fn refresh_processes(&mut self) {

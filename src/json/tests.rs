@@ -15,6 +15,9 @@ fn output_is_valid_json_with_exact_values() {
     assert_eq!(parsed["filesystems"][0]["mountpoint"], "/mnt/my \"disk\"\n");
     assert_eq!(parsed["disk_activity"][0]["written_bytes_total"], 5 << 20);
     assert_eq!(parsed["networks"][0]["transmitted"]["packets_total"], 5);
+    assert_eq!(parsed["memory"]["pressure"], "warning");
+    assert_eq!(parsed["temperatures"][0], serde_json::json!({"sensor": "cpu", "celsius": 61.5}));
+    assert_eq!(parsed["battery"], serde_json::json!({"charge_ratio": 0.8, "state": "discharging"}));
     assert_eq!(parsed.get("top_processes"), None);
 }
 
@@ -29,10 +32,11 @@ fn top_processes_are_added_when_asked_for() {
 
 #[test]
 fn unknown_values_are_null() {
-    let snapshot = Snapshot { load: None, uptime_seconds: None, ..sample_snapshot() };
+    let snapshot = Snapshot { load: None, uptime_seconds: None, battery: None, ..sample_snapshot() };
     let parsed = parse(&render(&snapshot, None));
     assert!(parsed["load_average"].is_null());
     assert!(parsed["uptime_seconds"].is_null());
+    assert!(parsed["battery"].is_null());
 }
 
 #[test]

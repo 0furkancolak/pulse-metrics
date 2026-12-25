@@ -10,6 +10,8 @@ mod ranking;
 mod server;
 mod snapshot;
 mod summary;
+#[cfg(test)]
+mod test_directory;
 mod units;
 
 use std::env;

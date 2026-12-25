@@ -1,5 +1,8 @@
 use crate::ranking::TopProcesses;
-use crate::snapshot::{AgentUsage, Cpu, Drive, Filesystem, LoadAverage, Memory, Network, Process, Snapshot};
+use crate::snapshot::{
+    AgentUsage, Battery, Cpu, Drive, Filesystem, LoadAverage, Memory, MemoryPressure, Network, Process,
+    Snapshot, Temperature,
+};
 use crate::units::{format_bytes, format_duration, printable};
 
 #[cfg(test)]
@@ -11,6 +14,8 @@ pub fn render(snapshot: &Snapshot, top: Option<&TopProcesses>) -> String {
     lines.extend(snapshot.load.as_ref().map(load_line));
     lines.extend(snapshot.uptime_seconds.map(|seconds| format!("Uptime   {}", format_duration(seconds))));
     lines.extend(memory_lines(&snapshot.memory));
+    lines.extend(snapshot.battery.as_ref().map(battery_line));
+    lines.extend(temperature_lines(&snapshot.temperatures));
     lines.extend(filesystem_lines(&snapshot.filesystems));
     lines.extend(drive_lines(&snapshot.drives));
     lines.extend(network_lines(&snapshot.networks));
@@ -33,19 +38,40 @@ fn load_line(load: &LoadAverage) -> String {
     )
 }
 
-fn memory_lines(memory: &Memory) -> [String; 2] {
+fn memory_lines(memory: &Memory) -> Vec<String> {
     let swap = match memory.swap_total_bytes {
         0 => "none".to_owned(),
         total => available_of(memory.swap_free_bytes, total),
     };
-    [
+    let mut lines = vec![
         format!("Memory   {}", available_of(memory.available_bytes, memory.total_bytes)),
         format!("Swap     {swap}"),
-    ]
+    ];
+    lines.extend(memory.pressure.map(pressure_line));
+    lines
 }
 
 fn available_of(available: u64, total: u64) -> String {
     format!("{} available of {}", format_bytes(available), format_bytes(total))
+}
+
+fn pressure_line(pressure: MemoryPressure) -> String {
+    format!("Pressure {} (memory)", pressure.name())
+}
+
+fn battery_line(battery: &Battery) -> String {
+    format!("Battery  {:.0}%, {}", battery.charge_ratio * 100.0, battery.state.name())
+}
+
+/// Most virtual machines have no sensors, which is not worth a line.
+fn temperature_lines(temperatures: &[Temperature]) -> Vec<String> {
+    if temperatures.is_empty() {
+        return Vec::new();
+    }
+    let rows = temperatures
+        .iter()
+        .map(|temperature| format!("  {}  {:.1} °C", printable(&temperature.sensor), temperature.celsius));
+    section("Temperatures", rows)
 }
 
 fn filesystem_lines(filesystems: &[Filesystem]) -> Vec<String> {

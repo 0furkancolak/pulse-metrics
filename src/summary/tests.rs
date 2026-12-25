@@ -9,6 +9,10 @@ Load     0.50 1.25 2.00 (1, 5, 15 minutes)
 Uptime   1 d 2 h 3 min
 Memory   4.0 GiB available of 16.0 GiB
 Swap     1.0 GiB available of 2.0 GiB
+Pressure warning (memory)
+Battery  80%, discharging
+Temperatures
+  cpu  61.5 °C
 Disks
   /mnt/my \"disk\"\u{fffd}  400 B available of 1000 B (ext4)
 Disk activity (totals since the machine started)
@@ -26,10 +30,15 @@ fn missing_parts_are_named_or_left_out() {
     snapshot.memory.swap_total_bytes = 0;
     snapshot.filesystems.clear();
     snapshot.agent = None;
+    snapshot.battery = None;
+    snapshot.memory.pressure = None;
+    snapshot.temperatures.clear();
     let text = render(&snapshot, None);
     assert!(text.contains("Swap     none\n"));
     assert!(text.contains("Disks\n  none found\n"));
-    assert!(!text.contains("Agent"));
+    for absent in ["Agent", "Battery", "Pressure", "Temperatures"] {
+        assert!(!text.contains(absent), "{absent}");
+    }
 }
 
 #[test]

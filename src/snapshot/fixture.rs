@@ -11,6 +11,7 @@ pub fn sample_snapshot() -> Snapshot {
             available_bytes: 4 << 30,
             swap_total_bytes: 2 << 30,
             swap_free_bytes: 1 << 30,
+            pressure: Some(MemoryPressure::Warning),
         },
         filesystems: vec![Filesystem {
             device: "/dev/sda1".into(),
@@ -25,6 +26,8 @@ pub fn sample_snapshot() -> Snapshot {
             received: Traffic { bytes: 2048, packets: 2, errors: 3 },
             transmitted: Traffic { bytes: 4096, packets: 5, errors: 6 },
         }],
+        temperatures: vec![Temperature { sensor: "cpu".into(), celsius: 61.5 }],
+        battery: Some(Battery { charge_ratio: 0.8, state: BatteryState::Discharging }),
         agent: Some(AgentUsage { cpu_seconds: 0.25, resident_bytes: 5 << 20 }),
         processes: Some(vec![
             process(10, "small", 0.0, 1 << 20),
@@ -40,5 +43,5 @@ pub fn sample_snapshot() -> Snapshot {
 }
 
 fn process(pid: u32, name: &str, cpu_ratio: f64, resident_bytes: u64) -> Process {
-    Process { pid, name: name.into(), cpu_ratio, resident_bytes }
+    Process { pid, name: name.into(), cpu_ratio, resident_bytes, running_seconds: 60 }
 }

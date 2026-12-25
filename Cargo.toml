@@ -6,9 +6,10 @@ publish = false
 description = "Collects CPU, memory, disk and network metrics and serves them to Prometheus"
 
 [dependencies]
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 gpui = { version = "0.3.0", default-features = false, optional = true }
 gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "x11", "wayland", "runtime_shaders"], optional = true }
-sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "network"] }
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "network", "component"] }
 
 [features]
 # The window needs a GPU stack and hundreds of crates, so it is opt-in.

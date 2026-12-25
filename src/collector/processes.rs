@@ -33,6 +33,7 @@ impl ProcessMeter {
                 name: process.name().to_string_lossy().into_owned(),
                 cpu_ratio: cpu_ratio(used, elapsed),
                 resident_bytes: process.memory(),
+                running_seconds: process.run_time(),
             }
         };
         processes.values().map(describe).collect()

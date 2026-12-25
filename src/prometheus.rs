@@ -3,7 +3,7 @@ mod exposition;
 mod tests;
 
 use crate::snapshot::{
-    AgentUsage, Collection, Cpu, Drive, Filesystem, LoadAverage, Memory, Network, Snapshot,
+    AgentUsage, Collection, Cpu, Drive, Filesystem, LoadAverage, Memory, Network, Snapshot, Temperature,
 };
 use exposition::{Exposition, Kind, Label};
 
@@ -21,6 +21,10 @@ pub fn render(snapshot: &Snapshot) -> String {
     write_filesystems(&mut out, &snapshot.filesystems);
     write_drives(&mut out, &snapshot.drives);
     write_networks(&mut out, &snapshot.networks);
+    write_temperatures(&mut out, &snapshot.temperatures);
+    if let Some(battery) = &snapshot.battery {
+        out.gauge("host_battery_charge_ratio", "Battery charge, 0 to 1.", battery.charge_ratio);
+    }
     if let Some(agent) = &snapshot.agent {
         write_agent(&mut out, agent);
     }
@@ -112,6 +116,13 @@ fn write_networks(out: &mut Exposition, networks: &[Network]) {
     write("host_network_transmit_packets_total", "Packets transmitted.", |n| n.transmitted.packets);
     write("host_network_receive_errors_total", "Receive errors.", |n| n.received.errors);
     write("host_network_transmit_errors_total", "Transmit errors.", |n| n.transmitted.errors);
+}
+
+fn write_temperatures(out: &mut Exposition, temperatures: &[Temperature]) {
+    let samples = temperatures
+        .iter()
+        .map(|temperature| (vec![("sensor", temperature.sensor.clone())], temperature.celsius));
+    out.family(Kind::Gauge, "host_temperature_celsius", "Temperature of the sensor.", samples);
 }
 
 fn write_agent(out: &mut Exposition, agent: &AgentUsage) {

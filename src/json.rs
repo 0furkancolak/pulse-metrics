@@ -1,5 +1,7 @@
 use crate::ranking::TopProcesses;
-use crate::snapshot::{Cpu, Drive, Filesystem, LoadAverage, Memory, Network, Process, Snapshot, Traffic};
+use crate::snapshot::{
+    Battery, Cpu, Drive, Filesystem, LoadAverage, Memory, Network, Process, Snapshot, Temperature, Traffic,
+};
 use value::Value;
 
 #[cfg(test)]
@@ -17,6 +19,8 @@ pub fn render(snapshot: &Snapshot, top: Option<&TopProcesses>) -> String {
         ("filesystems", list(&snapshot.filesystems, filesystem)),
         ("disk_activity", list(&snapshot.drives, drive)),
         ("networks", list(&snapshot.networks, network)),
+        ("temperatures", list(&snapshot.temperatures, temperature)),
+        ("battery", snapshot.battery.as_ref().map(battery).into()),
     ];
     if let Some(top) = top {
         let processes = Value::Object(vec![
@@ -53,6 +57,7 @@ fn memory(memory: &Memory) -> Value {
         ("available_bytes", memory.available_bytes.into()),
         ("swap_total_bytes", memory.swap_total_bytes.into()),
         ("swap_free_bytes", memory.swap_free_bytes.into()),
+        ("pressure", memory.pressure.map(|pressure| pressure.name()).into()),
     ])
 }
 
@@ -82,6 +87,17 @@ fn network(network: &Network) -> Value {
     ])
 }
 
+fn temperature(temperature: &Temperature) -> Value {
+    Value::Object(vec![
+        ("sensor", temperature.sensor.as_str().into()),
+        ("celsius", temperature.celsius.into()),
+    ])
+}
+
+fn battery(battery: &Battery) -> Value {
+    Value::Object(vec![("charge_ratio", battery.charge_ratio.into()), ("state", battery.state.name().into())])
+}
+
 fn traffic(traffic: &Traffic) -> Value {
     Value::Object(vec![
         ("bytes_total", traffic.bytes.into()),
@@ -96,5 +112,6 @@ fn process(process: &Process) -> Value {
         ("name", process.name.as_str().into()),
         ("cpu_usage_ratio", process.cpu_ratio.into()),
         ("resident_bytes", process.resident_bytes.into()),
+        ("running_seconds", process.running_seconds.into()),
     ])
 }
