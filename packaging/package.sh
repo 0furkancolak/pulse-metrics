@@ -33,12 +33,41 @@ make_app() {
     cp "$binary" "$contents/MacOS/$name"
 }
 
+# Without this the program would carry the folder names of whoever builds it.
+source_folder=$PWD
+cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+target_folder="${CARGO_TARGET_DIR:-$source_folder/target}"
+prefix_maps=("$target_folder=/target" "$source_folder=/source" "$cargo_home=/cargo")
+rust_flags=()
+for map in "${prefix_maps[@]}"; do
+    rust_flags+=("--remap-path-prefix=$map")
+    export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$map"
+    export CXXFLAGS="${CXXFLAGS:-} -ffile-prefix-map=$map"
+done
+# Cargo splits this variable at the unit separator, so folder names may contain spaces.
+CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\x1f'; echo "${rust_flags[*]}")
+export CARGO_ENCODED_RUSTFLAGS
+
 cargo build --release --locked ${features[@]+"${features[@]}"}
-binary="${CARGO_TARGET_DIR:-target}/release/$name"
+binary="$target_folder/release/$name"
+private_paths=("$cargo_home/" "$source_folder/" "$target_folder/")
+# "/root/" names nobody and also appears where two unrelated texts meet in the program.
+if [ "$HOME" != /root ]; then
+    private_paths+=("$HOME/")
+fi
+for private_path in "${private_paths[@]}"; do
+    if grep -aqF "$private_path" "$binary"; then
+        echo "error: $binary contains the path $private_path" >&2
+        exit 1
+    fi
+done
 
 rm -rf "dist/$folder"
-mkdir -p "dist/$folder"
-cp "$binary" LICENSE THIRD_PARTY_LICENSES.txt README.md README.en.md CHANGELOG.md "dist/$folder/"
+mkdir -p "dist/$folder/assets/logo" "dist/$folder/docs"
+cp "$binary" LICENSE THIRD_PARTY_LICENSES.txt SECURITY.md README.md README.en.md CHANGELOG.md "dist/$folder/"
+# The pictures of the README files.
+cp assets/logo/logo.svg "dist/$folder/assets/logo/"
+cp docs/ekran.png docs/ekran-koyu.png "dist/$folder/docs/"
 
 if [ "$(uname)" = Darwin ]; then
     sign "dist/$folder/$name"
@@ -51,8 +80,10 @@ if [ "$(uname)" = Darwin ]; then
     rm -f "dist/$archive"
     ditto -c -k --keepParent "dist/$folder" "dist/$archive"
 else
+    cp packaging/linux/*.desktop "dist/$folder/"
+    cp assets/logo/logo.svg "dist/$folder/$name.svg"
     archive="$folder.tar.gz"
-    tar -C dist -czf "dist/$archive" "$folder"
+    tar -C dist --owner=0 --group=0 --numeric-owner -czf "dist/$archive" "$folder"
 fi
 "dist/$folder/$name" --version
 echo "dist/$archive"

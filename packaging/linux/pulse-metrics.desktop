@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Pulse Metrics
+Comment=CPU, memory, disk and network at a glance
+Comment[tr]=CPU, bellek, disk ve ağ ölçümleri tek bakışta
+Exec=pulse-metrics gui
+TryExec=pulse-metrics
+Icon=pulse-metrics
+Terminal=false
+Categories=System;Monitor;
+Keywords=cpu;memory;disk;network;monitor;prometheus;
+StartupWMClass=pulse-metrics

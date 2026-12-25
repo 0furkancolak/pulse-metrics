@@ -1,4 +1,8 @@
+<p align="center"><img src="assets/logo/logo.svg" width="160" alt="Pulse Metrics logosu: yarısından çoğu yanan bir kadranın içinde nabız çizgisi"></p>
+
 # pulse-metrics
+
+[English](README.en.md)
 
 CPU, bellek, disk ve ağ ölçümlerini toplayan küçük bir Rust programı. Üç şekilde kullanılabilir:
 
@@ -16,6 +20,22 @@ CPU, bellek, disk ve ağ ölçümlerini toplayan küçük bir Rust programı. Ü
 </details>
 
 Görüntüler gerçek pencereden, yapay disk, süreç ve geçmişle hazırlanmış bir ortamda alındı.
+
+## Kurulum
+
+Hazır paketler ilk sürüm yayımlandığında [Releases](https://github.com/0furkancolak/pulse-metrics/releases) sayfasında olacak. Pencere iki pakette de vardır.
+
+- **macOS (Apple Silicon, 13 veya üstü):** `.zip` içindeki `pulse-metrics.app`, `Applications` klasörüne taşınıp çift tıklanarak açılabilir. Komut satırı için aynı paketteki `pulse-metrics` dosyası `PATH` üzerindeki bir klasöre kopyalanabilir. Paket bir Apple sertifikasıyla imzalanmadıysa macOS ilk açılışı engeller. Bu durumda System Settings → Privacy & Security altındaki "Open Anyway" düğmesi kullanılabilir.
+- **Linux (x86_64, glibc 2.35 veya üstü):** Paketteki program `libxcb`, `libxcb-xkb` ve `libxkbcommon-x11` kitaplıklarını ister (Ubuntu'da `libxcb-xkb1` ve `libxkbcommon-x11-0`), pencere ayrıca bir Vulkan sürücüsü ister. Uygulama menüsüne şöyle eklenebilir:
+
+  ```console
+  $ install -Dm755 pulse-metrics ~/.local/bin/pulse-metrics
+  $ install -Dm644 pulse-metrics.desktop ~/.local/share/applications/pulse-metrics.desktop
+  $ install -Dm644 pulse-metrics.svg ~/.local/share/icons/hicolor/scalable/apps/pulse-metrics.svg
+  ```
+
+  Simgenin menüde görünmesi için `~/.local/bin` klasörünün `PATH` üzerinde olması gerekir.
+- **Kaynaktan:** Aşağıdaki iki bölümde anlatılır. Paketin kendisi `packaging/package.sh` ile `dist/` altında üretilir.
 
 ## Çalıştırma
 
@@ -210,6 +230,7 @@ Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), g
 
 ## Sınırlar
 
+- Yayımlanmış bir sürüm henüz yok. macOS paketi, `.app` ile çift tıklama, simge dosyası (`icon.icns`), imzalama ve Apple onayı bir Mac'te denenmedi. Çift tıklamayla açılış yalnızca Linux'ta, aynı klasör yapısıyla ve terminal olmadan sınandı.
 - **macOS'ta denenmedi.** Program ve pencere `aarch64-apple-darwin` hedefi için yalnızca `cargo clippy` denetiminden geçti. Pencere denetiminde `gpui_platform_apple` paketinin Linux'ta üretmediği gölgelendirici dosyası boş olarak eklendi, yani gölgelendiriciler denetlenmedi. Bir Mac'te bağlanmadı, çalıştırılmadı ve kaynak kullanımı ölçülmedi.
 - macOS'ta `sysinfo` her birim için bütün fiziksel diskin sayaçlarını verir. Bu yüzden disk etkinliği yalnızca başlangıç birimi ve çıkarılabilir diskler için yazılır, ikinci bir dahili disk görünmez.
 - Pencere yalnızca Linux'ta X11 (Xvfb) üzerinde ve yazılımla çizen Vulkan sürücüsüyle denendi. Wayland, gerçek ekran kartı ve sistem temasının değişmesi denenmedi. `DISPLAY` yanlışsa GPUI anlaşılır bir ileti yazar ama program panikle kapanır.
@@ -243,3 +264,9 @@ $ cargo test --locked
 ```
 
 Pencere için son iki komuta `--features gui` eklenebilir.
+
+Logo değişirse `node packaging/make-icon.js` PNG dosyalarını ve macOS simgesini yeniden üretir (Playwright gerekir). Yayınlama adımları [docs/YAYIN.md](docs/YAYIN.md), değişiklikler [CHANGELOG.md](CHANGELOG.md), güvenlik bildirimi [SECURITY.md](SECURITY.md) dosyasındadır.
+
+## Lisans
+
+[MIT](LICENSE). Kullanılan paketlerin ve simgelerin lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır.
