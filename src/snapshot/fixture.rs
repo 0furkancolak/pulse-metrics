@@ -43,5 +43,5 @@ pub fn sample_snapshot() -> Snapshot {
 }
 
 fn process(pid: u32, name: &str, cpu_ratio: f64, resident_bytes: u64) -> Process {
-    Process { pid, name: name.into(), cpu_ratio, resident_bytes, running_seconds: 60 }
+    Process { pid, name: name.into(), cpu_ratio, resident_bytes, running_seconds: Some(60) }
 }

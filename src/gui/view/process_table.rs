@@ -15,7 +15,7 @@ use crate::gui::keys::typed_text;
 use crate::gui::processes::{Column, Direction};
 use crate::gui::theme::Colors;
 use crate::snapshot::Process;
-use crate::units::{format_bytes, format_count, format_duration, format_percent, printable};
+use crate::units::{format_bytes, format_count, format_percent, format_running_time, printable};
 
 impl View {
     pub fn process_table(&self, columns: Columns, colors: Colors, cx: &mut Context<Self>) -> Div {
@@ -106,7 +106,7 @@ fn process_row(process: &Process, shown: &[Column], colors: Colors) -> Div {
         Column::Pid => div().text_color(colors.muted).child(process.pid.to_string()),
         Column::Cpu => cpu_cell(process.cpu_ratio, colors),
         Column::Memory => div().child(format_bytes(process.resident_bytes)),
-        Column::Running => div().text_color(colors.muted).child(format_duration(process.running_seconds)),
+        Column::Running => div().text_color(colors.muted).child(format_running_time(process.running_seconds)),
     };
     div()
         .w_full()

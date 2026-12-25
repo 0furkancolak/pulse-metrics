@@ -71,6 +71,17 @@ fn all_processes_include_this_busy_one() {
     assert!(!own.name.is_empty());
 }
 
+/// On macOS the start of other users' processes is not readable.
+#[test]
+fn no_process_runs_longer_than_the_computer() {
+    let snapshot = Collector::new(ProcessScope::All).unwrap().collect();
+    let uptime = snapshot.uptime_seconds.unwrap();
+    let processes = snapshot.processes.unwrap();
+    let longest = processes.iter().filter_map(|process| process.running_seconds).max().unwrap();
+    // The start times are rounded and the clock may have been corrected since.
+    assert!(longest <= uptime + 60, "{longest} is more than {uptime}");
+}
+
 #[test]
 fn process_usage_is_cpu_time_per_elapsed_time() {
     assert_eq!(processes::cpu_ratio(500, 2.0), 0.25);

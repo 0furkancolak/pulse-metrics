@@ -71,7 +71,7 @@ fn only_the_heaviest_processes_are_remembered() {
         name: "p".into(),
         cpu_ratio: f64::from(pid),
         resident_bytes: u64::from(1000 - pid),
-        running_seconds: 0,
+        running_seconds: Some(0),
     };
     let processes: Vec<Process> = (0..100).map(process).collect();
     let kept = heaviest(&processes);

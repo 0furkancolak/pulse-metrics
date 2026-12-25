@@ -9,7 +9,9 @@ use crate::alerts::used_ratio;
 use crate::ranking::ProcessOrder;
 use crate::rates::DeviceFlow;
 use crate::snapshot::{Filesystem, Process, Snapshot};
-use crate::units::{format_bytes, format_count, format_duration, format_percent, format_rate, printable};
+use crate::units::{
+    format_bytes, format_count, format_duration, format_percent, format_rate, format_running_time, printable,
+};
 
 #[cfg(test)]
 mod tests;
@@ -150,7 +152,7 @@ fn process_row(process: &Process) -> Row<'static> {
         right(process.pid.to_string()),
         right(format_percent(process.cpu_ratio)),
         right(format_bytes(process.resident_bytes)),
-        right(format_duration(process.running_seconds)),
+        right(format_running_time(process.running_seconds)),
         Line::from(printable(&process.name)),
     ])
 }

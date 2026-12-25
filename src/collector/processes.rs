@@ -33,7 +33,7 @@ impl ProcessMeter {
                 name: process.name().to_string_lossy().into_owned(),
                 cpu_ratio: cpu_ratio(used, elapsed),
                 resident_bytes: process.memory(),
-                running_seconds: process.run_time(),
+                running_seconds: has_known_start(process).then(|| process.run_time()),
             }
         };
         processes.values().map(describe).collect()
@@ -42,6 +42,11 @@ impl ProcessMeter {
 
 fn read_cpu_time(processes: &HashMap<Pid, sysinfo::Process>) -> HashMap<Identity, u64> {
     processes.values().map(|process| (identity(process), process.accumulated_cpu_time())).collect()
+}
+
+/// Counting from 1970 would claim that the process is decades old.
+fn has_known_start(process: &sysinfo::Process) -> bool {
+    process.start_time() > 0
 }
 
 fn identity(process: &sysinfo::Process) -> Identity {

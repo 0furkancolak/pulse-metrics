@@ -151,5 +151,6 @@ pub struct Process {
     /// 1 means one fully used logical CPU.
     pub cpu_ratio: f64,
     pub resident_bytes: u64,
-    pub running_seconds: u64,
+    /// Unknown on macOS for a process of another user, whose usage is reported as zero.
+    pub running_seconds: Option<u64>,
 }

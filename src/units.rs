@@ -30,6 +30,11 @@ pub fn format_percent(ratio: f64) -> String {
     format!("{:.1}%", ratio * 100.0)
 }
 
+/// How long a process has been running, if the system tells.
+pub fn format_running_time(seconds: Option<u64>) -> String {
+    seconds.map_or("-".to_owned(), format_duration)
+}
+
 pub fn format_duration(seconds: u64) -> String {
     let (days, hours, minutes) = (seconds / DAY, seconds % DAY / HOUR, seconds % HOUR / MINUTE);
     match (days, hours) {
