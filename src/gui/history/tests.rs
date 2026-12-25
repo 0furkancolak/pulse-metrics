@@ -44,7 +44,9 @@ fn lines_break_where_samples_are_missing() {
 #[test]
 fn samples_without_the_value_are_skipped() {
     assert!(
-        history([1.0, 2.0]).lines(0.0, |sample| sample.rates.map(|rates| rates.disk.incoming)).is_empty()
+        history([1.0, 2.0])
+            .lines(0.0, |sample| sample.rates.as_ref().map(|rates| rates.disk.incoming))
+            .is_empty()
     );
 }
 

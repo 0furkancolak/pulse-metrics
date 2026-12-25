@@ -9,11 +9,11 @@ use crate::gui::assets::Icon;
 use crate::gui::chart::Series;
 use crate::gui::layout::Columns;
 use crate::gui::level::Level;
-use crate::gui::rates::{Flow, Rates};
-use crate::gui::scale::{format_percent, format_rate, load_axis, memory_axis, percent_axis, rate_axis};
+use crate::gui::scale::{load_axis, memory_axis, percent_axis, rate_axis};
 use crate::gui::theme::Colors;
+use crate::rates::{Flow, Rates};
 use crate::snapshot::{Filesystem, Snapshot};
-use crate::units::{format_bytes, printable};
+use crate::units::{format_bytes, format_percent, format_rate, printable};
 
 const MIN_CORE_CHART_HEIGHT: Pixels = px(32.0);
 
@@ -96,13 +96,14 @@ impl View {
     fn flow_card(
         &self,
         names: FlowNames,
-        select: fn(Rates) -> Flow,
+        select: fn(&Rates) -> Flow,
         colors: Colors,
         cx: &mut Context<Self>,
     ) -> Div {
-        let flow = self.dashboard.described_sample().and_then(|sample| sample.rates).map(select);
-        let incoming = self.line(colors.accent, move |sample| Some(select(sample.rates?).incoming));
-        let outgoing = self.line(colors.second_series, move |sample| Some(select(sample.rates?).outgoing));
+        let flow = self.dashboard.described_sample().and_then(|sample| sample.rates.as_ref()).map(select);
+        let incoming = self.line(colors.accent, move |sample| Some(select(sample.rates.as_ref()?).incoming));
+        let outgoing =
+            self.line(colors.second_series, move |sample| Some(select(sample.rates.as_ref()?).outgoing));
         let axis = rate_axis(peak(&incoming).max(peak(&outgoing)));
         let values = div()
             .flex()

@@ -46,3 +46,11 @@ fn there_is_no_rate_without_elapsed_time() {
     assert_eq!(Rates::between(&sample_snapshot(), &sample_snapshot()), None);
     assert_eq!(Rates::between(&later_snapshot(0, 0), &sample_snapshot()), None);
 }
+
+#[test]
+fn devices_are_listed_separately() {
+    let rates = Rates::between(&sample_snapshot(), &later_snapshot(2000, 500)).unwrap();
+    let flow = Flow { incoming: 1000.0, outgoing: 0.0 };
+    assert_eq!(rates.drives, [DeviceFlow { name: "/dev/sda1".into(), flow }]);
+    assert_eq!(rates.interfaces[0].name, "eth0");
+}

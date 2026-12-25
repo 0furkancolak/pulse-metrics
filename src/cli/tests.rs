@@ -65,7 +65,7 @@ fn incomplete_or_unknown_arguments_are_rejected() {
 
 #[test]
 fn once_accepts_options() {
-    let expected = OnceOptions { format: OutputFormat::Json, top_processes: Some(5) };
+    let expected = OnceOptions { format: OutputFormat::Json, top_processes: Some(5), repeat: Repeat::Never };
     assert_eq!(parse_words("once --json --top 5"), Ok(Command::Once(expected)));
 }
 
@@ -75,4 +75,16 @@ fn process_counts_outside_the_range_are_rejected() {
     for value in ["0", "101", "-1", "many"] {
         assert_eq!(parse_words(&format!("once --top {value}")), Err(UsageError::InvalidTop(value.into())));
     }
+}
+
+#[test]
+fn watching_repeats_at_an_interval() {
+    let repeat = |line| match parse_words(line) {
+        Ok(Command::Once(options)) => options.repeat,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(repeat("once --watch"), Repeat::Every(DEFAULT_WATCH_INTERVAL));
+    assert_eq!(repeat("once --interval 7 --watch"), Repeat::Every(Duration::from_secs(7)));
+    assert_eq!(parse_words("once --interval 7"), Err(UsageError::IntervalWithoutWatch));
+    assert_eq!(parse_words("once --watch --interval 0"), Err(UsageError::InvalidInterval("0".into())));
 }

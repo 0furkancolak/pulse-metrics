@@ -8,7 +8,6 @@ mod fonts;
 mod history;
 mod layout;
 mod level;
-mod rates;
 mod scale;
 mod state;
 mod theme;

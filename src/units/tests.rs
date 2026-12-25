@@ -19,3 +19,9 @@ fn durations_start_at_the_largest_unit_in_use() {
 fn terminal_escape_sequences_are_neutralised() {
     assert_eq!(printable("disk\u{1b}[2J"), "disk\u{fffd}[2J");
 }
+
+#[test]
+fn values_carry_their_unit() {
+    assert_eq!(format_rate(1536.4), "1.5 KiB/s");
+    assert_eq!(format_percent(0.1234), "12.3%");
+}

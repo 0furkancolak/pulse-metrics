@@ -41,11 +41,3 @@ pub fn rate_axis(peak: f64) -> Axis {
 fn format_round_rate(bytes: u64) -> String {
     format!("{}/s", format_bytes(bytes).replace(".0 ", " "))
 }
-
-pub fn format_rate(bytes_per_second: f64) -> String {
-    format!("{}/s", format_bytes(bytes_per_second.round() as u64))
-}
-
-pub fn format_percent(ratio: f64) -> String {
-    format!("{:.1}%", ratio * 100.0)
-}

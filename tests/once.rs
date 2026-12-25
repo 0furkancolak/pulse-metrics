@@ -1,9 +1,13 @@
+use std::io::{BufRead, BufReader};
 use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
 
 fn agent() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_pulse-metrics"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_pulse-metrics"));
+    // Limits of whoever runs the tests would change the exit status.
+    command.env("XDG_CONFIG_HOME", "/nonexistent");
+    command
 }
 
 fn run(args: &[&str]) -> Output {
@@ -67,4 +71,50 @@ fn process_arguments_are_never_shown() {
         assert!(text.contains("sleep"), "{text}");
         assert!(!text.contains(secret));
     }
+}
+
+/// Runs with a settings file of its own instead of the one of whoever runs the tests.
+fn run_with_settings(name: &str, settings: &str, args: &[&str]) -> Output {
+    let folder = std::env::temp_dir().join(format!("pulse-metrics-once-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(folder.join("pulse-metrics")).unwrap();
+    std::fs::write(folder.join("pulse-metrics/settings.conf"), settings).unwrap();
+    let output = agent().args(args).env("XDG_CONFIG_HOME", &folder).output().unwrap();
+    std::fs::remove_dir_all(folder).unwrap();
+    output
+}
+
+#[test]
+fn an_exceeded_limit_changes_the_exit_status() {
+    // Some memory is always used, and never all of it.
+    let exceeded = run_with_settings("low", "memory_percent = 1", &["once", "--json"]);
+    assert_eq!(exceeded.status.code(), Some(3));
+    assert!(serde_json::from_slice::<Value>(&exceeded.stdout).is_ok());
+    assert!(String::from_utf8(exceeded.stderr).unwrap().starts_with("alert: Memory is "));
+
+    let fine = run_with_settings("high", "memory_percent = 100", &["once"]);
+    assert_eq!(fine.status.code(), Some(0));
+}
+
+#[test]
+fn a_wrong_setting_is_reported() {
+    let output = run_with_settings("wrong", "cpu = 5", &["once"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8(output.stderr).unwrap().contains("line 1: unknown setting \"cpu\""));
+}
+
+#[test]
+fn watching_without_a_terminal_prints_one_object_per_line() {
+    let mut child = agent()
+        .args(["once", "--watch", "--interval", "1", "--json"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let lines = BufReader::new(child.stdout.take().unwrap()).lines().take(2);
+    let times: Vec<f64> = lines
+        .map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap())
+        .map(|object| object["collected_at_unix_seconds"].as_f64().unwrap())
+        .collect();
+    assert!(times[1] > times[0]);
+    // The reader is gone, which ends the program by itself.
+    assert!(child.wait().unwrap().success());
 }

@@ -27,7 +27,7 @@ fn recording_derives_used_memory_and_rates() {
     let sample = dashboard.described_sample().unwrap();
     assert_eq!(sample.memory_used_bytes, 12 << 30);
     assert_eq!(sample.load.unwrap().five_minutes, 1.25);
-    assert_eq!(sample.rates.unwrap().disk.incoming, 1000.0);
+    assert_eq!(sample.rates.as_ref().unwrap().disk.incoming, 1000.0);
 }
 
 #[test]

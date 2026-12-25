@@ -4,30 +4,55 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::cli::{OnceOptions, OutputFormat, ServeOptions};
+use crate::alerts;
+use crate::cli::{OnceOptions, OutputFormat, Repeat, ServeOptions};
 use crate::collector::{Collector, ProcessScope};
 use crate::page::LatestPage;
 use crate::ranking::TopProcesses;
-use crate::{json, prometheus, server, summary};
+use crate::snapshot::Snapshot;
+use crate::{json, prometheus, server, settings, summary, watch};
 
 /// CPU usage is a difference between two readings, so the first snapshot needs a measuring window.
-const FIRST_CPU_WINDOW: Duration = Duration::from_millis(500);
+pub const FIRST_CPU_WINDOW: Duration = Duration::from_millis(500);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
 
-pub fn print_once(options: &OnceOptions) -> io::Result<()> {
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    Fine,
+    /// A limit from the settings file is exceeded.
+    LimitExceeded,
+}
+
+pub fn once(options: &OnceOptions) -> io::Result<Outcome> {
+    let settings = settings::load()?;
+    if let Repeat::Every(interval) = options.repeat {
+        watch::run(options, interval, &settings)?;
+        return Ok(Outcome::Fine);
+    }
+    let snapshot = measure_once(options)?;
+    print(&render(&snapshot, options))?;
+    let alerts = alerts::check(&settings.thresholds, &snapshot, Some(snapshot.cpu.average_ratio));
+    alerts.iter().for_each(|alert| log(&format!("alert: {alert}")));
+    Ok(if alerts.is_empty() { Outcome::Fine } else { Outcome::LimitExceeded })
+}
+
+fn measure_once(options: &OnceOptions) -> io::Result<Snapshot> {
     let scope = match options.top_processes {
         Some(_) => ProcessScope::All,
         None => ProcessScope::OwnOnly,
     };
     let mut collector = Collector::new(scope)?;
     thread::sleep(FIRST_CPU_WINDOW);
-    let snapshot = collector.collect();
+    Ok(collector.collect())
+}
+
+pub fn render(snapshot: &Snapshot, options: &OnceOptions) -> String {
     let top = options.top_processes.zip(snapshot.processes.as_deref());
     let top = top.map(|(count, processes)| TopProcesses::new(processes, count));
-    print(&match options.format {
-        OutputFormat::Text => summary::render(&snapshot, top.as_ref()),
-        OutputFormat::Json => json::render(&snapshot, top.as_ref()),
-    })
+    match options.format {
+        OutputFormat::Text => summary::render(snapshot, top.as_ref()),
+        OutputFormat::Json => json::render(snapshot, top.as_ref()),
+    }
 }
 
 /// Collects on the calling thread until the process is stopped. Clients are answered by other
@@ -65,11 +90,16 @@ fn bind(address: SocketAddr) -> io::Result<TcpListener> {
 
 /// Writes to stdout. A reader that closed the pipe early, such as `head`, is not a failure.
 pub fn print(text: &str) -> io::Result<()> {
-    let mut stdout = io::stdout().lock();
-    match stdout.write_all(text.as_bytes()).and_then(|()| stdout.flush()) {
+    match write_to_stdout(text) {
         Err(error) if error.kind() == ErrorKind::BrokenPipe => Ok(()),
         result => result,
     }
+}
+
+pub fn write_to_stdout(text: &str) -> io::Result<()> {
+    let mut stdout = io::stdout().lock();
+    stdout.write_all(text.as_bytes())?;
+    stdout.flush()
 }
 
 /// Unlike `eprintln!`, this does not panic when stderr is closed.

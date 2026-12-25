@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use super::history::{History, Sample};
-use super::rates::Rates;
 use crate::ranking::{self, ProcessOrder};
+use crate::rates::Rates;
 use crate::snapshot::{Process, Snapshot};
 
 #[cfg(test)]

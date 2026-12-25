@@ -6,11 +6,10 @@ use gpui::{
 use super::View;
 use super::widgets::{button_group, card, group_button, secondary, tooltip};
 use crate::gui::assets::Icon;
-use crate::gui::scale::format_percent;
 use crate::gui::theme::Colors;
 use crate::ranking::ProcessOrder;
 use crate::snapshot::Process;
-use crate::units::{format_bytes, printable};
+use crate::units::{format_bytes, format_percent, printable};
 
 const ROW_HEIGHT: Pixels = px(32.0);
 const NUMBER_WIDTH: Pixels = px(76.0);

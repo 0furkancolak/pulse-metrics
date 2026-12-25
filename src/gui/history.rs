@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
-use super::rates::Rates;
 use super::state::COLLECTION_INTERVAL;
+use crate::rates::Rates;
 use crate::snapshot::LoadAverage;
 
 #[cfg(test)]
