@@ -5,6 +5,7 @@ mod collector;
 #[cfg_attr(not(feature = "gui"), path = "gui_unavailable.rs")]
 mod gui;
 mod json;
+mod launch;
 mod notification;
 mod page;
 mod paths;
@@ -24,15 +25,14 @@ use std::env;
 use std::process::ExitCode;
 
 use agent::Outcome;
-use cli::Command;
+use cli::{Command, UsageError};
 
 const RUNTIME_FAILURE: u8 = 1;
 const USAGE_FAILURE: u8 = 2;
 const LIMIT_EXCEEDED: u8 = 3;
 
 fn main() -> ExitCode {
-    let args = env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned());
-    let command = match cli::parse(args) {
+    let command = match requested_command() {
         Ok(command) => command,
         Err(error) => {
             agent::log(&format!("error: {error}\n\n{}", cli::USAGE));
@@ -58,4 +58,12 @@ fn main() -> ExitCode {
             ExitCode::from(RUNTIME_FAILURE)
         }
     }
+}
+
+fn requested_command() -> Result<Command, UsageError> {
+    let mut args = env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned()).peekable();
+    if args.peek().is_none() && launch::is_from_app_bundle() {
+        return Ok(Command::Gui);
+    }
+    cli::parse(args)
 }

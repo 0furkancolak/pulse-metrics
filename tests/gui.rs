@@ -1,29 +1,62 @@
 //! macOS always has a display to open the window on, so there is no failure to provoke.
 #![cfg(any(not(feature = "gui"), target_os = "linux"))]
 
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Runs `gui` where no window can be opened and returns what it complained about.
-fn failure_message() -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_pulse-metrics"))
-        .arg("gui")
+const PROGRAM: &str = env!("CARGO_BIN_EXE_pulse-metrics");
+
+#[cfg(not(feature = "gui"))]
+const WHY_NO_WINDOW: &str = "--features gui";
+#[cfg(feature = "gui")]
+const WHY_NO_WINDOW: &str = "DISPLAY";
+
+/// Runs a command where no window can be opened and returns what it complained about.
+fn failure_message(command: &mut Command) -> String {
+    let output = command
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("WAYLAND_SOCKET")
         .output()
         .unwrap();
-    assert_eq!(output.status.code(), Some(1));
-    String::from_utf8(output.stderr).unwrap()
+    let message = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{message}");
+    message
 }
 
-#[cfg(not(feature = "gui"))]
-#[test]
-fn a_build_without_the_window_says_how_to_get_it() {
-    assert!(failure_message().contains("--features gui"));
+/// The folders of a macOS app with the program inside. A link instead of a copy, because Linux
+/// refuses to start a file that is still open for writing in another test.
+fn app_bundle(name: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name).join("Pulse.app/Contents/MacOS");
+    fs::create_dir_all(&folder).unwrap();
+    let program = folder.join("pulse-metrics");
+    let _ = fs::remove_file(&program);
+    fs::hard_link(PROGRAM, &program).unwrap();
+    program
 }
 
-#[cfg(feature = "gui")]
 #[test]
-fn a_missing_display_is_reported() {
-    assert!(failure_message().contains("DISPLAY"));
+fn the_reason_for_a_missing_window_is_reported() {
+    assert!(failure_message(Command::new(PROGRAM).arg("gui")).contains(WHY_NO_WINDOW));
+}
+
+#[test]
+fn a_double_click_on_the_app_opens_the_window() {
+    let program = app_bundle("double-click");
+    let message = failure_message(
+        Command::new(program)
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("HOME", "/nonexistent")
+            .current_dir("/"),
+    );
+    assert!(message.contains(WHY_NO_WINDOW), "{message}");
+}
+
+#[test]
+fn the_program_inside_the_app_still_takes_commands() {
+    let output = Command::new(app_bundle("commands")).arg("--version").output().unwrap();
+    assert!(output.status.success());
+    assert!(output.stdout.starts_with(b"pulse-metrics "));
 }
