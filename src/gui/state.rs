@@ -170,7 +170,12 @@ impl Dashboard {
     }
 
     pub fn pan(&mut self, step: Step) {
-        self.hold_at(self.visible().end + step.sign() * PAN_STEP * self.range.seconds());
+        let target = self.visible().end + step.sign() * PAN_STEP * self.range.seconds();
+        match step {
+            // While the history is shorter than the view, everything is visible already.
+            Step::Back if self.earliest_end() > self.visible().end => {}
+            Step::Back | Step::Forward => self.hold_at(target),
+        }
     }
 
     /// Centers the view on a position within the remembered hour, from 0 to 1.
@@ -182,8 +187,11 @@ impl Dashboard {
 
     /// Reaching the present follows it again. The past ends where the history does.
     fn hold_at(&mut self, moment: f64) {
-        let earliest = self.history.oldest().map_or(0.0, |oldest| oldest.unix_seconds + self.range.seconds());
-        self.held_at = Some(moment.max(earliest)).filter(|moment| *moment < self.now());
+        self.held_at = Some(moment.max(self.earliest_end())).filter(|moment| *moment < self.now());
+    }
+
+    fn earliest_end(&self) -> f64 {
+        self.history.oldest().map_or(0.0, |oldest| oldest.unix_seconds + self.range.seconds())
     }
 
     /// Nothing is left to show once a held moment is older than the history.

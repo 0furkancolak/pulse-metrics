@@ -104,6 +104,9 @@ fn a_short_history_cannot_be_panned() {
     let mut dashboard = dashboard(10);
     dashboard.pan(Step::Back);
     assert!(!dashboard.is_held());
+    dashboard.toggle_hold();
+    dashboard.pan(Step::Back);
+    assert!(dashboard.is_held(), "panning must not end a pause");
 }
 
 #[test]
