@@ -4,18 +4,18 @@ CPU, bellek, disk ve ağ ölçümlerini toplayan küçük bir Rust programı. Ü
 
 - `once`: o anki durumu okunur bir özet veya JSON olarak yazar ve çıkar.
 - `serve`: ölçümleri düzenli aralıklarla toplar ve yerel `/metrics` adresinde Prometheus metin biçiminde sunar.
-- `gui`: canlı grafikli bir pencere açar. İsteğe bağlıdır, `gui` özelliğiyle derlenmesi gerekir.
+- `gui`: canlı bir gösterge paneli açar. İsteğe bağlıdır, `gui` özelliğiyle derlenmesi gerekir.
 
-![Açık temada pencere: CPU, bellek, yük, ağ, disk etkinliği ve disk doluluğu kartları, süreçler ve çekirdekler](docs/ekran.png)
+![Koyu temada gösterge paneli: büyük CPU değeri, halka biçiminde bellek göstergesi, çekirdeklerin ısı haritası, ağ, disk ve süreçler. Bütün grafiklerde aynı anı gösteren bir çizgi var.](docs/ekran-koyu.png)
 
 <details>
-<summary>Koyu tema</summary>
+<summary>Açık tema</summary>
 
-![Koyu temada aynı pencere](docs/ekran-koyu.png)
+![Açık temada aynı panel](docs/ekran.png)
 
 </details>
 
-Görüntüler gerçek pencereden, yapay disk ve süreçlerle hazırlanmış bir ortamda alındı.
+Görüntüler gerçek pencereden, yapay disk, süreç ve geçmişle hazırlanmış bir ortamda alındı.
 
 ## Çalıştırma
 
@@ -41,10 +41,17 @@ Agent    0.00 s CPU time, 2.6 MiB resident memory
 
 (Çıktı kısaltılmıştır.)
 
-`once` için iki seçenek vardır. `--top <N>` en çok CPU ve bellek kullanan 1 ile 100 arası süreci ad ve PID ile ekler. `--json` aynı ölçümleri tek satırlık JSON olarak yazar. Oranlar 0 ile 1 arasındadır, yalnızca süreçlerde bir çekirdeğin tamamı 1 sayılır. Sistemin bildirmediği değerler `null` olur.
+`--top <N>` en çok CPU ve bellek kullanan 1 ile 100 arası süreci ad ve PID ile ekler. `--json` aynı ölçümleri tek satırlık JSON olarak yazar. Oranlar 0 ile 1 arasındadır, yalnızca süreçlerde bir çekirdeğin tamamı 1 sayılır. Sistemin bildirmediği değerler `null` olur.
 
 ```console
 $ ./target/release/pulse-metrics once --json --top 5
+```
+
+`--watch` terminalde canlı bir görünüm açar: CPU grafiği, bellek ve disk doluluğu, hızlar ve süreçler. `C` ve `M` süreçleri sıralar, `Q`, `Esc` veya Ctrl-C kapatır. Ölçüm aralığı `--interval <SANİYE>` ile değiştirilebilir (varsayılan 2). Çıktı bir terminale gitmiyorsa ölçümler art arda yazılır, `--json` ile her satır bir ölçümdür.
+
+```console
+$ ./target/release/pulse-metrics once --watch
+$ ./target/release/pulse-metrics once --watch --json --interval 10 >> olcumler.jsonl
 ```
 
 ```console
@@ -65,7 +72,7 @@ host_network_receive_bytes_total{interface="lo"} 49807499
 | `--listen <IP:PORT>` | Dinlenecek adres. Port 0 verilirse boş bir port seçilir ve yazdırılır. | `127.0.0.1:9185` |
 | `--interval <SANİYE>` | İki toplama arasındaki süre, 1 ile 3600 arası. | `5` |
 
-Program Ctrl-C veya `SIGTERM` ile durdurulabilir. Çıkış kodu çalışma hatasında 1, hatalı argümanda 2 olur.
+Program Ctrl-C veya `SIGTERM` ile durdurulabilir. Çıkış kodu çalışma hatasında 1, hatalı argümanda 2, `once` bir sınırın aşıldığını bulduğunda 3 olur.
 
 Prometheus tarafındaki ayar şöyle yazılabilir:
 
@@ -75,6 +82,31 @@ scrape_configs:
     static_configs:
       - targets: ["127.0.0.1:9185"]
 ```
+
+## Ayar dosyası
+
+Dosya isteğe bağlıdır ve elle yazılır. Yeri Linux'ta `~/.config/pulse-metrics/settings.conf`, macOS'ta `~/Library/Application Support/pulse-metrics/settings.conf` olur. `XDG_CONFIG_HOME` ayarlıysa o klasör kullanılır. Dosya yoksa hiçbir sınır denetlenmez.
+
+```ini
+# Aşıldığında uyarı veren sınırlar
+cpu_percent = 90
+memory_percent = 90
+swap_percent = 50
+disk_percent = 90
+temperature_celsius = 85
+# Pil kullanılırken bu değere inince uyarır
+battery_percent = 15
+
+# Sistem bildirimi: on veya off (varsayılan off)
+notifications = on
+# Pencerenin geçmişi diskte saklansın mı (varsayılan off)
+keep_history = on
+```
+
+- Aşılan sınır pencerede ve `once --watch` görünümünde yazıyla gösterilir, pencerenin bütün rengi de uyarı tonuna döner. `once` uyarıyı stderr'e yazar ve 3 koduyla çıkar.
+- CPU sınırı pencerede ve terminalde canlı görünümde son bir dakikanın ortalamasına bakar. Tek seferlik `once` yalnızca yarım saniyelik ölçümünü bilir.
+- Bildirimler Linux'ta `notify-send`, macOS'ta `osascript` ile gösterilir. Sınır çevresinde gidip gelen bir değer 5 dakika içinde yeniden bildirilmez. `serve` bildirim göstermez, bunun için Prometheus uyarıları kullanılabilir.
+- Hatalı bir satır, satır numarasıyla birlikte hata olarak yazılır.
 
 ## Pencere
 
@@ -87,17 +119,37 @@ $ pulse-metrics gui
 
 Ubuntu'da derlemek için `libfontconfig-dev`, `libxkbcommon-x11-dev` ve `libwayland-dev`, çalıştırmak için bir Vulkan sürücüsü (örneğin `libvulkan1` ve `mesa-vulkan-drivers`) gerekir.
 
-Pencere saniyede bir ölçer ve son 1, 5 veya 15 dakikayı gösterir. Her kartta güncel değer ve alan grafiği vardır. Doluluk %85 ve %95'i geçince bellek ve disk kartlarında simgeli bir uyarı çıkar. Pencere genişliğine göre kartlar bir, iki veya üç sütuna dizilir. Fareyle bir grafiğin üzerine gelindiğinde bütün grafiklerde o ana ait değerler yazılır.
+Panel saniyede bir ölçer ve farklı boyda parçalardan oluşur. Pencere daraldıkça parçalar altı sütundan dörde ve ikiye yeniden dizilir.
+
+- **Ortak zaman çizgisi:** Fareyle bir grafiğin üzerine gelindiğinde bütün parçalar o ana ait değerleri ve süreçleri gösterir.
+- **Geriye bakma:** Panel duraklatılabilir, son bir saat içinde gezilebilir. Alttaki şerit bütün saati gösterir, tıklanan yere gidilir.
+- **Ayrıntı:** Bir parçaya tıklandığında bütün pencereyi kaplar: eksenli grafik, en düşük, ortalama ve en yüksek değer, o andaki süreçler, ağ ve disk için aygıt seçimi.
+- **Süreçler:** Tam listede ad, PID, CPU, bellek ve çalışma süresi vardır. Ad veya PID ile aranabilir, her sütuna göre sıralanabilir. Dar pencerede PID ve süre gizlenir.
+- **Düzenleme:** Parçalar sürüklenerek veya oklarla taşınabilir, gizlenebilir. Düzen, tema ve aralık bir sonraki açılışta korunur.
+- **Mini pencere:** 260x120 boyutunda CPU, bellek ve ağ. Pencereyi elle küçültmek de aynı görünümü verir.
+- **Dışa aktarma:** Görünen zaman aralığı CSV veya JSON olarak `Downloads` klasörüne, yoksa ev klasörüne yazılır. Var olan dosyanın üzerine yazılmaz.
+- **Dolma tahmini:** En az 10 dakikalık ölçümde bir disk düzenli doluyorsa, bu hızla ne kadar süre kaldığı "Estimate" sözcüğüyle yazılır. Bu yalnızca son bir saatin eğilimidir.
+- Sıcaklık ve pil parçaları yalnızca makine bu değerleri bildiriyorsa görünür.
 
 | Tuş | İşlev |
 | --- | --- |
-| `1`, `2`, `3` | 1, 5 veya 15 dakikalık aralık |
+| `1`, `2`, `3`, `4` | 1, 5, 15 dakika veya 1 saat |
+| Boşluk, `End` | Duraklatır veya sürdürür, canlı ana döner |
+| Sol, sağ | Zamanda geri ve ileri gider |
+| `Shift` + sol, sağ | Zaman çizgisini kaydırır |
+| `/`, `Cmd+F` / `Ctrl+F` | Süreç arar |
 | `C`, `M` | Süreçleri CPU veya belleğe göre sıralar |
-| `T` | Tema: sistem, açık, koyu |
-| `Tab`, `Shift+Tab`, `Enter` | Düğmeler arasında gezer ve seçer |
+| `L` | Parçaları düzenler |
+| `N` | Mini pencereye geçer veya geri döner |
+| `S`, `J` | CSV veya JSON olarak kaydeder |
+| `T` | Tema: koyu, açık, sistem |
+| `Tab`, `Shift+Tab`, `Enter` | Parçalar ve düğmeler arasında gezer, seçer |
+| `Esc` | Aramayı temizler, panele döner |
 | `R` | Ölçüm başlatılamadıysa yeniden dener |
 | Yukarı, aşağı, `Page Up`, `Page Down` | Kaydırır |
 | `Cmd+Q` / `Ctrl+Q`, `Cmd+W` / `Ctrl+W` | Programı kapatır |
+
+`keep_history = on` ile son bir saat `~/.local/state/pulse-metrics/history.tsv` dosyasında (macOS'ta `Application Support` klasöründe) saklanır ve sonraki açılışta gösterilir. Dosya 4 MiB'ı geçmez, yalnızca kullanıcının kendisi okuyabilir ve süreç adı içermez.
 
 ## Ölçümler
 
@@ -108,6 +160,8 @@ Pencere saniyede bir ölçer ve son 1, 5 veya 15 dakikayı gösterir. Her kartta
 | `host_cpu_usage_ratio` (0 ile 1 arası) | gauge | `cpu` |
 | `host_memory_total_bytes`, `host_memory_available_bytes` | gauge | |
 | `host_swap_total_bytes`, `host_swap_free_bytes` | gauge | |
+| `host_temperature_celsius` (sensör varsa) | gauge | `sensor` |
+| `host_battery_charge_ratio` (pil varsa, 0 ile 1 arası) | gauge | |
 | `host_filesystem_size_bytes`, `host_filesystem_available_bytes` | gauge | `device`, `fstype`, `mountpoint` |
 | `host_disk_read_bytes_total`, `host_disk_written_bytes_total` | counter | `device` |
 | `host_network_receive_bytes_total`, `host_network_transmit_bytes_total` | counter | `interface` |
@@ -123,12 +177,14 @@ Pencere saniyede bir ölçer ve son 1, 5 veya 15 dakikayı gösterir. Her kartta
 
 - Ana iş parçacığı ölçümleri [`sysinfo`](https://crates.io/crates/sysinfo) ile toplar, metne çevirir ve son sayfa olarak saklar.
 - Dört ayrı iş parçacığı istekleri yanıtlar. Bunlar yalnızca hazır sayfayı kopyalar, bu yüzden yavaş bir istemci toplamayı geciktirmez. `tests/serve.rs` bunu dört sessiz bağlantı açıkken sınar.
-- İstemcinin isteğini göndermek için 5 saniyesi, yanıtı okumak için de 5 saniyesi vardır. İstek başlığı 8 KiB ile sınırlıdır.
+- İstemcinin isteğini göndermek için 5 saniyesi, yanıtı okumak için de 5 saniyesi vardır. İstek başlığı 8 KiB ile sınırlıdır. İstemci kabul ettiğini bildirirse yanıt gzip ile sıkıştırılır.
 - CPU kullanımı iki okuma arasındaki farktır. Bu nedenle ilk ölçüm yaklaşık yarım saniye sürer.
-- Pencere aynı toplayıcıyı arka planda çalıştırır ve sonuçları en fazla 901 örneklik bir geçmişte tutar. Hızlar iki sayaç okumasının farkından hesaplanır, ölçülmeyen süreler grafikte boşluk olarak kalır.
+- Pencere aynı toplayıcıyı arka planda çalıştırır ve sonuçları en fazla 3601 örneklik bir geçmişte tutar. Her örnekte en çok 16 süreç saklanır, tam liste yalnızca son ölçüm için vardır. Uzun aralıklarda grafik her nokta için en yüksek değeri çizer, yani kısa sıçramalar kaybolmaz. Hızlar iki sayaç okumasının farkından hesaplanır, ölçülmeyen süreler grafikte boşluk olarak kalır.
 - Grafik eğrileri komşu iki ölçümün arasında kalır, yani yumuşatma olmayan bir tepe veya çukur göstermez.
+- Bellek baskısı Linux'ta `/proc/pressure/memory`, macOS'ta `sysctl` ile, pil durumu Linux'ta `/sys/class/power_supply`, macOS'ta `pmset` ile okunur. Bunun için ek paket kullanılmaz. Sıcaklıklar `sysinfo` ile gelir.
+- Terminal görünümü [`ratatui`](https://crates.io/crates/ratatui) ile çizilir.
 - Pencere simgeleri [Lucide](https://lucide.dev) kümesindendir ve programa gömülüdür. Lisansı `assets/icons/LICENSE` dosyasındadır.
-- Süreç adları yalnızca `once --top` ve pencerede görünür, `/metrics` sayfasına konmaz. Süreç argümanları gizli değer içerebileceği için hiçbir yerde gösterilmez.
+- Süreç adları yalnızca `once --top`, `once --watch` ve pencerede görünür, `/metrics` sayfasına konmaz. Süreç argümanları gizli değer içerebileceği için hiçbir yerde gösterilmez.
 - Aynı bağlama noktası iki kez görünürse yalnızca en üstteki yazılır, çünkü Prometheus yinelenen seriyi reddeder.
 
 ## Programın kendi kullanımı
@@ -137,12 +193,20 @@ Release derlemesi, Linux x86_64, 4 çekirdekli sanal makine (Intel Xeon 2.60 GHz
 
 | Toplama aralığı | CPU süresi | Bir çekirdeğin payı | Bellek (RSS) |
 | --- | --- | --- | --- |
-| 5 saniye (varsayılan) | 0,015 s | %0,03 | 2,8 MiB |
-| 1 saniye | 0,051 s | %0,09 | 2,8 MiB |
+| 5 saniye (varsayılan) | 0,017 s | %0,03 | 3,3 MiB |
+| 1 saniye | 0,057 s | %0,10 | 3,3 MiB |
 
-Tek toplama 1 ms'den kısa sürdü. `gui` özelliğiyle derlenen programda `serve` aynı CPU süresini, ama 7,4 MiB bellek kullandı. Değerler makineye, disk ve arayüz sayısına göre değişir. Güncel değerler `process_*` ölçümlerinden izlenebilir.
+Tek toplama 1 ms'den kısa sürdü. `gui` özelliğiyle derlenen programda `serve` aynı CPU süresini, ama 7,9 MiB bellek kullandı. Değerler makineye, disk ve arayüz sayısına göre değişir. Güncel değerler `process_*` ölçümlerinden izlenebilir.
 
-Pencere aynı makinede, 1200x760 boyutunda ve 1 dakikalık aralık seçiliyken 56 saniye ölçüldü: bir çekirdeğin %4,1'i ve 157 MiB bellek. Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Pencere fare üzerinde gezerken yeniden çizildiği için o sırada daha çok CPU kullanır.
+Pencere aynı makinede, 1280x880 boyutunda, her durumda 56 saniye ölçüldü:
+
+| Görünüm | Bir çekirdeğin payı | Bellek (RSS) |
+| --- | --- | --- |
+| Panel, 1 dakikalık aralık | %5,4 | 171 MiB |
+| Panel, diskten yüklenmiş dolu 1 saat | %7,4 | 168 MiB |
+| Mini pencere | %1,2 | 158 MiB |
+
+Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Fare panelin üzerinde gezerken pencere yeniden çizilir ve o sırada daha çok CPU kullanır. Bir saat boyunca açık kalan pencerede örneklerle birlikte süreç adları da saklanır, bu durumdaki bellek ölçülmedi.
 
 ## Sınırlar
 
@@ -150,19 +214,23 @@ Pencere aynı makinede, 1200x760 boyutunda ve 1 dakikalık aralık seçiliyken 5
 - macOS'ta `sysinfo` her birim için bütün fiziksel diskin sayaçlarını verir. Bu yüzden disk etkinliği yalnızca başlangıç birimi ve çıkarılabilir diskler için yazılır, ikinci bir dahili disk görünmez.
 - Pencere yalnızca Linux'ta X11 (Xvfb) üzerinde ve yazılımla çizen Vulkan sürücüsüyle denendi. Wayland, gerçek ekran kartı ve sistem temasının değişmesi denenmedi. `DISPLAY` yanlışsa GPUI anlaşılır bir ileti yazar ama program panikle kapanır.
 - Ölçümün başlatılamadığı hata ekranı yalnızca bilerek hata veren geçici bir derlemeyle görüldü.
-- Pencerede süreç arama yoktur, en çok kaynak kullanan 10 süreç listelenir.
-- Pencere yalnızca açıkken ölçer, geçmişi kapanınca silinir.
+- macOS'taki `pmset`, `sysctl` ve `osascript` çağrıları gerçek sistemde denenmedi. `pmset` çıktısının okunması yalnızca örnek metinle sınandı.
+- Sıcaklık, pil ve takas parçaları Linux'ta yalnızca elle hazırlanmış sistem dosyalarıyla görüldü, çünkü sanal makinede sensör, pil ve takas alanı yok. Bildirim gerçek bir masaüstünde değil, çağrıyı kaydeden sahte bir `notify-send` ile denendi.
+- Pencere yalnızca açıkken ölçer. Diskten geri yüklenen anlarda süreç listesi yoktur, geçmişe bakılırken bellek baskısı, pil durumu ve tek tek sensörler gösterilmez.
+- Mini pencere diğer pencerelerin üstünde kalmaya zorlanmaz ve ekran köşesine kendisi taşınmaz. Pencereleri kendisi yerleştiren masaüstlerinde boyut değişmeyebilir.
+- Süreç arama alanı imleç taşıma, metin seçme ve IME ile yazmayı desteklemez.
+- Süreçler sonlandırılamaz, pencere yalnızca gösterir.
 - APFS birimleri aynı alanı paylaştığı için macOS'ta birimlerin boş alanlarını toplamak yanıltıcı olabilir.
 - Linux'ta aynı diskin bind mount'u ayrı bir dosya sistemi olarak listelenir. Bütün dosya sistemlerini toplamak o diski birden fazla kez sayar. Toplam gerekiyorsa `device` etiketi başına tek değer alınabilir: `sum(max by (instance, device) (host_filesystem_size_bytes))`.
 - Linux'ta `tmpfs`, `squashfs`, NFS ve CIFS gibi dosya sistemleri listelenmez. Listelenen bir dosya sistemi yanıt vermezse toplama bekler ve eski sayfa sunulmaya devam eder. Bu durum `pulse_metrics_last_collection_timestamp_seconds` ile fark edilebilir.
 - Linux'ta adı geçerli UTF-8 olmayan tek bir bağlama noktası bütün dosya sistemlerinin kaybolmasına yol açar, çünkü `sysinfo` bağlama listesini okuyamayınca boş liste döndürür. Dosya sistemi bulunamadığında program stderr'e bir kez uyarı yazar, disk ölçümleri sayfada yer almaz ve diğer ölçümler sürer. İlgili bağlama noktası kaldırılınca disk ölçümleri geri gelir.
 - Container içinde bellek ve CPU değerleri container sınırını değil, makineyi gösterir.
-- Sıcaklık ve GPU ölçümü yoktur. CPU için birikimli sayaç yerine son aralığın oranı verilir, bu yüzden iki istek arasındaki kısa sıçramalar kaçabilir.
+- GPU ölçümü yoktur. CPU için birikimli sayaç yerine son aralığın oranı verilir, bu yüzden iki istek arasındaki kısa sıçramalar kaçabilir.
 - Kimlik doğrulama ve TLS yoktur. `--listen` ile yerel olmayan bir adres verilirse program uyarı yazar ama çalışır.
 - Aynı anda dört istemci yanıtlanır, diğerleri sırada bekler. Bağlanıp istek göndermeyen her istemci bir iş parçacığını yaklaşık 5 saniye meşgul eder, bu yüzden sessiz istemci sayısı arttıkça diğer kazımalar daha çok gecikir: 20 sessiz istemciyle bir kazımanın 28 saniye beklediği ölçüldü. Prometheus'un varsayılan 10 saniyelik süresi bu durumda aşılabilir. Toplama etkilenmez.
-- Her bağlantıda tek istek yanıtlanır (`Connection: close`), sıkıştırma ve OpenMetrics biçimi yoktur.
+- Her bağlantıda tek istek yanıtlanır (`Connection: close`), OpenMetrics biçimi yoktur.
 - `serve` geçmiş tutmaz, yalnızca son değerleri sunar.
-- Penceredeki ağ hızı, yerel döngü (`lo`) dışındaki bütün arayüzlerin toplamıdır. VPN, köprü veya container ağı varsa aynı veri birden fazla kez sayılabilir.
+- Arayüz seçilmediğinde penceredeki ağ hızı, yerel döngü (`lo`) dışındaki bütün arayüzlerin toplamıdır. VPN, köprü veya container ağı varsa aynı veri birden fazla kez sayılabilir, tek arayüz seçilerek bu önlenebilir.
 - Disk sayacı bildirmeyen aygıtlar (örneğin overlay) disk etkinliğinde yer almaz.
 - `--listen` yalnızca IP adresi kabul eder, `localhost` gibi adlar çözülmez.
 
