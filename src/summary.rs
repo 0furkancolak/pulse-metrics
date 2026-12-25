@@ -3,7 +3,7 @@ use crate::snapshot::{
     AgentUsage, Battery, Cpu, Drive, Filesystem, LoadAverage, Memory, MemoryPressure, Network, Process,
     Snapshot, Temperature,
 };
-use crate::units::{format_bytes, format_duration, printable};
+use crate::units::{format_bytes, format_count, format_duration, printable};
 
 #[cfg(test)]
 mod tests;
@@ -28,7 +28,8 @@ pub fn render(snapshot: &Snapshot, top: Option<&TopProcesses>) -> String {
 }
 
 fn cpu_line(cpu: &Cpu) -> String {
-    format!("CPU      {:.1}% busy on {} logical CPUs", cpu.average_ratio * 100.0, cpu.core_ratios.len())
+    let cores = format_count(cpu.core_ratios.len(), "logical CPU", "logical CPUs");
+    format!("CPU      {:.1}% busy on {cores}", cpu.average_ratio * 100.0)
 }
 
 fn load_line(load: &LoadAverage) -> String {

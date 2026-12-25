@@ -7,6 +7,7 @@ use gpui::{
 use super::View;
 use super::widgets::{SECONDARY_TEXT, icon, icon_button, ring, secondary};
 use crate::gui::assets::Icon;
+use crate::gui::scale::format_known;
 use crate::gui::state::Traffic;
 use crate::gui::theme::Colors;
 use crate::snapshot::Snapshot;
@@ -35,7 +36,7 @@ impl View {
                 .text_size(SECONDARY_TEXT)
                 .whitespace_nowrap()
                 .child(icon(arrow, color).size(px(12.0)))
-                .child(bytes.map_or("-".to_owned(), short_rate))
+                .child(format_known(bytes, short_rate))
         };
         let expand = icon_button(Icon::FullSize, "Full window", Some("N"), colors)
             .on_click(cx.listener(|view, _, window, cx| view.toggle_mini(window, cx)));

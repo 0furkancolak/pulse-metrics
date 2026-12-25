@@ -14,7 +14,7 @@ use crate::gui::board::Columns;
 use crate::gui::processes::{Column, Direction};
 use crate::gui::theme::Colors;
 use crate::snapshot::Process;
-use crate::units::{format_bytes, format_duration, format_percent, printable};
+use crate::units::{format_bytes, format_count, format_duration, format_percent, printable};
 
 const ROW_HEIGHT: Pixels = px(32.0);
 const ROW_HOVER_OPACITY: f32 = 0.05;
@@ -23,7 +23,7 @@ impl View {
     pub fn process_table(&self, columns: Columns, colors: Colors, cx: &mut Context<Self>) -> Div {
         let shown = shown_columns(columns);
         let processes = self.dashboard.listed_processes();
-        let count = format!("{} processes now", processes.len());
+        let count = format!("{} now", format_count(processes.len(), "process", "processes"));
         let headings: Vec<Div> =
             shown.iter().map(|column| self.column_heading(*column, colors, cx)).collect();
         let row_count = processes.len();

@@ -39,6 +39,10 @@ pub fn format_duration(seconds: u64) -> String {
     }
 }
 
+pub fn format_count(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}
+
 /// Volume and process names are chosen by others, so control characters must not reach the
 /// terminal.
 pub fn printable(name: &str) -> String {

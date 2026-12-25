@@ -41,3 +41,8 @@ pub fn rate_axis(peak: f64) -> Axis {
 fn format_round_rate(bytes: u64) -> String {
     format!("{}/s", format_bytes(bytes).replace(".0 ", " "))
 }
+
+/// A value nobody measured must not look like a zero.
+pub fn format_known(value: Option<f64>, format: impl Fn(f64) -> String) -> String {
+    value.map_or("-".to_owned(), format)
+}

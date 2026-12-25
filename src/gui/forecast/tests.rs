@@ -33,6 +33,12 @@ fn the_last_day_is_counted_in_hours() {
 }
 
 #[test]
+fn a_single_day_is_not_plural() {
+    let forecast = Forecast { days: 1.2, observed_minutes: 30 };
+    assert!(forecast.describe().contains("full in 1 day at"));
+}
+
+#[test]
 fn there_is_no_guess_without_a_trend() {
     assert_eq!(forecast(&samples(20, |_| 5000 * MEBIBYTE)), None);
     assert_eq!(forecast(&samples(20, |minute| (5000 + minute * 10) * MEBIBYTE)), None);

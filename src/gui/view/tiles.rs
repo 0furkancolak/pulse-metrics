@@ -16,11 +16,12 @@ use crate::alerts::used_ratio;
 use crate::gui::assets::Icon;
 use crate::gui::board::{Columns, Placement, Tile, arrange, row_count};
 use crate::gui::level::Level;
+use crate::gui::scale::format_known;
 use crate::gui::state::{Statistics, Traffic};
 use crate::gui::theme::Colors;
 use crate::ranking::ProcessOrder;
 use crate::snapshot::{Battery, Filesystem, LoadAverage, Process, Snapshot};
-use crate::units::{format_bytes, format_percent, format_rate, printable};
+use crate::units::{format_bytes, format_count, format_percent, format_rate, printable};
 
 pub const TILE_RADIUS: Pixels = px(20.0);
 pub const GAP: Pixels = px(12.0);
@@ -145,7 +146,7 @@ impl View {
             .items_end()
             .child(value(&format!("{:.2}", load.one_minute), ValueSize::Medium, colors))
             .child(load_bars(load, cores, colors));
-        small_tile(Tile::Load, content, format!("on {cores} cores"), colors)
+        small_tile(Tile::Load, content, format!("on {}", format_count(cores, "core", "cores")), colors)
     }
 
     fn swap_tile(&self, snapshot: &Snapshot, colors: Colors) -> Div {
@@ -330,7 +331,7 @@ impl View {
 
     fn temperature_tile(&self, snapshot: &Snapshot, colors: Colors, cx: &mut Context<Self>) -> Div {
         let celsius = self.dashboard.described_sample().and_then(|sample| sample.hottest_celsius);
-        let text = celsius.map_or("-".to_owned(), |celsius| format!("{celsius:.0} °C"));
+        let text = format_known(celsius, |celsius| format!("{celsius:.0} °C"));
         let is_present = self.dashboard.describes_present();
         let hottest = snapshot
             .temperatures
@@ -349,13 +350,14 @@ impl View {
     }
 
     fn battery_tile(&self, battery: Option<Battery>, colors: Colors) -> Div {
-        let charge = self.dashboard.described_sample().and_then(|sample| sample.battery_ratio).unwrap_or(0.0);
+        let charge = self.dashboard.described_sample().and_then(|sample| sample.battery_ratio);
+        let text = format_known(charge, |charge| format!("{:.0}%", charge * 100.0));
         let content = div()
             .flex()
             .justify_between()
             .items_center()
-            .child(value(&format!("{:.0}%", charge * 100.0), ValueSize::Medium, colors))
-            .child(battery_shape(charge, colors));
+            .child(value(&text, ValueSize::Medium, colors))
+            .children(charge.map(|charge| battery_shape(charge, colors)));
         let state = battery.filter(|_| self.dashboard.describes_present());
         let state = state.map_or(String::new(), |battery| battery.state.name().to_owned());
         small_tile(Tile::Battery, content, state, colors)

@@ -9,11 +9,11 @@ use super::widgets::{SECONDARY_TEXT, ValueSize, chip, meter, secondary, value};
 use crate::gui::board::{Columns, Tile};
 use crate::gui::chart::Series;
 use crate::gui::history::{KEPT_PROCESSES, Sample};
-use crate::gui::scale::{Axis, load_axis, memory_axis, percent_axis};
+use crate::gui::scale::{Axis, format_known, load_axis, memory_axis, percent_axis};
 use crate::gui::state::Traffic;
 use crate::gui::theme::Colors;
 use crate::snapshot::{Filesystem, Snapshot};
-use crate::units::{format_bytes, format_percent, format_rate, printable};
+use crate::units::{format_bytes, format_count, format_percent, format_rate, printable};
 
 const HEAT_COLUMNS: usize = 90;
 const CORE_ROW_HEIGHT: Pixels = px(24.0);
@@ -100,7 +100,10 @@ impl View {
         let bytes: fn(f64) -> String = |bytes| format_bytes(bytes as u64);
         Some(match tile {
             Tile::Cpu => {
-                let name = format!("average of {} logical cores", sample.core_ratios.len());
+                let name = format!(
+                    "average of {}",
+                    format_count(sample.core_ratios.len(), "logical core", "logical cores")
+                );
                 let readings = vec![(name, format_percent(sample.cpu_ratio))];
                 single(readings, |sample| Some(sample.cpu_ratio), percent_axis(), format_percent)
             }
@@ -134,14 +137,15 @@ impl View {
                 single(readings.into(), one_minute, axis, |load| format!("{load:.2}"))
             }
             Tile::Temperature => {
-                let readings = vec![("hottest sensor".into(), format_celsius(sample.hottest_celsius?))];
+                let readings =
+                    vec![("hottest sensor".into(), format_known(sample.hottest_celsius, format_celsius))];
                 let axis = Axis { limit: 100.0, labels: ["100 °C", "50 °C", "0 °C"].map(String::from) };
                 single(readings, |sample| sample.hottest_celsius, axis, format_celsius)
             }
             Tile::Battery => {
                 let state = snapshot.battery.filter(|_| self.dashboard.describes_present());
                 let state = state.map_or("charge", |battery| battery.state.name()).to_owned();
-                let readings = vec![(state, format_percent(sample.battery_ratio?))];
+                let readings = vec![(state, format_known(sample.battery_ratio, format_percent))];
                 single(readings, |sample| sample.battery_ratio, percent_axis(), format_percent)
             }
             Tile::Network => self.traffic_measurement(Traffic::Network, sample, colors),
@@ -152,7 +156,7 @@ impl View {
 
     fn traffic_measurement(&self, traffic: Traffic, sample: &Sample, colors: Colors) -> Measurement {
         let (incoming, outgoing) = traffic_names(traffic);
-        let flow = self.dashboard.flow(traffic, sample).unwrap_or_default();
+        let flow = self.dashboard.flow(traffic, sample);
         let series = self.mirrored(traffic, colors);
         let Axis { limit, labels: [highest, ..] } = mirrored_limit(&series);
         let mut statistics = self
@@ -164,8 +168,14 @@ impl View {
         );
         Measurement {
             readings: vec![
-                (format!("{incoming}, above the middle"), format_rate(flow.incoming)),
-                (format!("{outgoing}, below the middle"), format_rate(flow.outgoing)),
+                (
+                    format!("{incoming}, above the middle"),
+                    format_known(flow.map(|flow| flow.incoming), format_rate),
+                ),
+                (
+                    format!("{outgoing}, below the middle"),
+                    format_known(flow.map(|flow| flow.outgoing), format_rate),
+                ),
             ],
             series,
             axis: Axis { limit, labels: [highest.clone(), "0".into(), highest] },

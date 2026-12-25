@@ -25,3 +25,10 @@ fn values_carry_their_unit() {
     assert_eq!(format_rate(1536.4), "1.5 KiB/s");
     assert_eq!(format_percent(0.1234), "12.3%");
 }
+
+#[test]
+fn a_single_thing_is_not_plural() {
+    assert_eq!(format_count(0, "core", "cores"), "0 cores");
+    assert_eq!(format_count(1, "core", "cores"), "1 core");
+    assert_eq!(format_count(2, "core", "cores"), "2 cores");
+}

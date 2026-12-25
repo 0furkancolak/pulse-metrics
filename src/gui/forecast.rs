@@ -1,6 +1,7 @@
 //! Guesses when a disk will be full, from how its free space changed.
 
 use super::history::Sample;
+use crate::units::format_count;
 
 #[cfg(test)]
 mod tests;
@@ -23,7 +24,7 @@ impl Forecast {
     pub fn describe(self) -> String {
         let time = match self.days {
             days if days < 1.0 => format!("{:.0} h", (days * 24.0).max(1.0)),
-            days => format!("{days:.0} days"),
+            days => format_count(days.round() as usize, "day", "days"),
         };
         format!("Estimate: full in {time} at the rate of the last {} min", self.observed_minutes)
     }

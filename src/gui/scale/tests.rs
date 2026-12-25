@@ -1,4 +1,5 @@
 use super::*;
+use crate::units::format_percent;
 
 #[test]
 fn rate_axes_have_round_labels_above_the_peak() {
@@ -30,4 +31,10 @@ fn load_axes_end_at_a_power_of_two() {
     assert_eq!(load_axis(0.0).labels, ["1", "0.5", "0"]);
     assert_eq!(load_axis(2.3).labels, ["4", "2", "0"]);
     assert!(load_axis(f64::INFINITY).limit.is_finite());
+}
+
+#[test]
+fn an_unknown_value_is_not_a_zero() {
+    assert_eq!(format_known(Some(0.0), format_percent), "0.0%");
+    assert_eq!(format_known(None, format_percent), "-");
 }

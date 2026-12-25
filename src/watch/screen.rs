@@ -9,7 +9,7 @@ use crate::alerts::used_ratio;
 use crate::ranking::ProcessOrder;
 use crate::rates::DeviceFlow;
 use crate::snapshot::{Filesystem, Process, Snapshot};
-use crate::units::{format_bytes, format_duration, format_percent, format_rate, printable};
+use crate::units::{format_bytes, format_count, format_duration, format_percent, format_rate, printable};
 
 #[cfg(test)]
 mod tests;
@@ -63,9 +63,9 @@ fn heading_line(snapshot: &Snapshot) -> Line<'static> {
 
 fn draw_cpu(frame: &mut Frame, session: &Session, snapshot: &Snapshot, area: Rect) {
     let title = format!(
-        "CPU {} on {} cores",
+        "CPU {} on {}",
         format_percent(snapshot.cpu.average_ratio),
-        snapshot.cpu.core_ratios.len()
+        format_count(snapshot.cpu.core_ratios.len(), "core", "cores")
     );
     let chart = Sparkline::default()
         .block(Block::new().title(Line::from(title).bold()))
