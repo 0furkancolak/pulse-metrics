@@ -75,6 +75,8 @@ impl View {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        // Some buttons are gone once they were clicked, and the keyboard would be dead without them.
+        cx.on_focus_lost(window, |view, window, cx| view.focus.focus(window, cx)).detach();
         cx.observe_window_appearance(window, |_, _, cx| cx.notify()).detach();
         let preferences_path = paths::state_directory().map(|folder| folder.join("window.conf"));
         let preferences = preferences_path.as_deref().map(Preferences::load).unwrap_or_default();
