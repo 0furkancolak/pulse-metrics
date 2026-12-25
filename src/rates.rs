@@ -60,10 +60,16 @@ fn drive_totals(drives: &[Drive]) -> Vec<Totals<'_>> {
         .collect()
 }
 
+/// macOS always has a dozen interfaces that never moved a byte. They would fill the screen with zeros.
+fn is_worth_showing(network: &Network) -> bool {
+    let was_used = network.received.bytes > 0 || network.transmitted.bytes > 0;
+    was_used && !LOOPBACK_INTERFACES.contains(&network.interface.as_str())
+}
+
 fn network_totals(networks: &[Network]) -> Vec<Totals<'_>> {
     networks
         .iter()
-        .filter(|network| !LOOPBACK_INTERFACES.contains(&network.interface.as_str()))
+        .filter(|network| is_worth_showing(network))
         .map(|network| Totals {
             name: &network.interface,
             incoming: network.received.bytes,

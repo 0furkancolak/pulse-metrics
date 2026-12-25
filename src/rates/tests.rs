@@ -54,3 +54,18 @@ fn devices_are_listed_separately() {
     assert_eq!(rates.drives, [DeviceFlow { name: "/dev/sda1".into(), flow }]);
     assert_eq!(rates.interfaces[0].name, "eth0");
 }
+
+#[test]
+fn an_interface_that_never_moved_a_byte_is_not_listed() {
+    let with_unused_interface = |mut snapshot: Snapshot| {
+        let mut unused = snapshot.networks[0].clone();
+        unused.interface = "en4".into();
+        unused.received.bytes = 0;
+        unused.transmitted.bytes = 0;
+        snapshot.networks.push(unused);
+        snapshot
+    };
+    let earlier = with_unused_interface(sample_snapshot());
+    let later = with_unused_interface(later_snapshot(0, 0));
+    assert_eq!(Rates::between(&earlier, &later).unwrap().interfaces.len(), 1);
+}
