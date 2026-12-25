@@ -13,6 +13,20 @@ pub fn settings_file() -> Option<PathBuf> {
     Some(base("XDG_CONFIG_HOME", ".config", home())?.join("settings.conf"))
 }
 
+/// Written by the program.
+#[cfg(feature = "gui")]
+pub fn state_directory() -> Option<PathBuf> {
+    base("XDG_STATE_HOME", ".local/state", home())
+}
+
+/// The folder people look for new files in, or their home folder.
+#[cfg(feature = "gui")]
+pub fn downloads() -> Option<PathBuf> {
+    let home = home()?;
+    let downloads = home.join("Downloads");
+    Some(if downloads.is_dir() { downloads } else { home })
+}
+
 fn home() -> Option<PathBuf> {
     absolute(env::var_os("HOME")?.into())
 }

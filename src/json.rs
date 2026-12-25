@@ -2,7 +2,7 @@ use crate::ranking::TopProcesses;
 use crate::snapshot::{
     Battery, Cpu, Drive, Filesystem, LoadAverage, Memory, Network, Process, Snapshot, Temperature, Traffic,
 };
-use value::Value;
+pub use value::Value;
 
 #[cfg(test)]
 mod tests;

@@ -1,59 +1,27 @@
 use gpui::{
-    AnyView, App, AppContext, Context, Div, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement,
-    Pixels, Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Svg, Window, div,
-    prelude::FluentBuilder, px, relative, svg,
+    AnyView, App, AppContext, Context, Div, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement,
+    ParentElement, Pixels, Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Svg,
+    Window, div, prelude::FluentBuilder, px, relative, svg,
 };
 
 use crate::gui::assets::Icon;
 use crate::gui::fonts::interface_font;
+use crate::gui::gauge::Gauge;
 use crate::gui::level::Level;
 use crate::gui::theme::Colors;
 
-pub const APP_TITLE_TEXT: Pixels = px(20.0);
-pub const SECTION_TEXT: Pixels = px(14.0);
+pub const SECTION_TEXT: Pixels = px(16.0);
 pub const BODY_TEXT: Pixels = px(13.0);
 pub const SECONDARY_TEXT: Pixels = px(12.0);
-const VALUE_TEXT: Pixels = px(24.0);
-const CONTROL_HEIGHT: Pixels = px(32.0);
-const METER_HEIGHT: Pixels = px(6.0);
+pub const CONTROL_HEIGHT: Pixels = px(32.0);
+const CONTROL_RADIUS: Pixels = px(10.0);
+const UNIT_LIFT: f32 = 0.09;
 const HOVER_OPACITY: f32 = 0.08;
 const PRESS_OPACITY: f32 = 0.16;
-const TRACK_OPACITY: f32 = 0.18;
+const TRACK_OPACITY: f32 = 0.16;
 
 pub fn icon(icon: Icon, color: Hsla) -> Svg {
     svg().path(icon.path()).size(px(16.0)).flex_none().text_color(color)
-}
-
-/// A titled box. `note` is written at the right end of the title.
-pub fn card(title_icon: Icon, title: &'static str, note: impl IntoElement, colors: Colors) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .min_w_0()
-        .gap_2()
-        .p_4()
-        .rounded(px(10.0))
-        .border_1()
-        .border_color(colors.border)
-        .bg(colors.surface)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .min_h(px(20.0))
-                .child(icon(title_icon, colors.muted))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(SECTION_TEXT)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
-                )
-                .child(note),
-        )
 }
 
 pub fn secondary(text: impl Into<SharedString>, colors: Colors) -> Div {
@@ -66,14 +34,64 @@ pub fn secondary(text: impl Into<SharedString>, colors: Colors) -> Div {
         .child(text.into())
 }
 
-pub fn large_value(text: impl Into<SharedString>) -> Div {
+/// How large the most important number of a tile is.
+#[derive(Clone, Copy)]
+pub enum ValueSize {
+    Hero,
+    Large,
+    Medium,
+}
+
+impl ValueSize {
+    fn pixels(self) -> (Pixels, Pixels) {
+        match self {
+            Self::Hero => (px(64.0), px(64.0)),
+            Self::Large => (px(48.0), px(48.0)),
+            Self::Medium => (px(28.0), px(32.0)),
+        }
+    }
+}
+
+/// A number with a small unit. The text is split at its only space, or before a percent sign.
+pub fn value(text: &str, value_size: ValueSize, colors: Colors) -> Div {
+    let (number, unit) = match text.strip_suffix('%') {
+        Some(number) => (number, "%"),
+        None => text.split_once(' ').unwrap_or((text, "")),
+    };
+    let (text_size, line_height) = value_size.pixels();
     div()
-        .min_w_0()
-        .truncate()
-        .text_size(VALUE_TEXT)
-        .line_height(px(32.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(text.into())
+        .flex()
+        .flex_none()
+        .items_end()
+        .gap_1()
+        .child(
+            div()
+                .text_size(text_size)
+                .line_height(line_height)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(number.to_owned()),
+        )
+        // Lifts the unit onto the baseline of the number.
+        .child(
+            div()
+                .mb(text_size * UNIT_LIFT)
+                .text_size(px(14.0))
+                .text_color(colors.muted)
+                .child(unit.to_owned()),
+        )
+}
+
+/// A ring with whatever belongs into its middle.
+pub fn ring(ratio: f64, colors: Colors, middle: impl IntoElement) -> Div {
+    let level = Level::of_used_ratio(ratio);
+    let gauge = Gauge { ratio, lit: level_color(level, colors), unlit: colors.ink.opacity(0.10) };
+    div()
+        .relative()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(div().absolute().inset_0().child(gauge.into_element()))
+        .child(middle)
 }
 
 /// Buttons of which exactly one is chosen.
@@ -81,13 +99,10 @@ pub fn button_group(buttons: impl IntoIterator<Item = Stateful<Div>>, colors: Co
     div()
         .flex()
         .flex_none()
-        .gap(px(2.0))
         .p(px(2.0))
         .h(CONTROL_HEIGHT)
-        .rounded(px(6.0))
-        .border_1()
-        .border_color(colors.border)
-        .bg(colors.page)
+        .rounded(CONTROL_RADIUS)
+        .bg(colors.raised)
         .children(buttons)
 }
 
@@ -97,17 +112,17 @@ pub fn group_button(
     chosen: bool,
     colors: Colors,
 ) -> Stateful<Div> {
-    interactive(label, colors)
+    interactive(label, label, colors)
         .aria_selected(chosen)
         .px_3()
-        .rounded(px(4.0))
+        .rounded(px(8.0))
         .map(|button| {
             if chosen {
-                button.bg(colors.accent).text_color(colors.on_accent).font_weight(FontWeight::MEDIUM)
+                button.bg(colors.accent).text_color(colors.on_accent).font_weight(FontWeight::SEMIBOLD)
             } else {
                 button
                     .text_color(colors.muted)
-                    .hover(|style| style.bg(colors.ink.opacity(HOVER_OPACITY)).text_color(colors.ink))
+                    .hover(|style| style.text_color(colors.ink))
                     .active(|style| style.bg(colors.ink.opacity(PRESS_OPACITY)))
             }
         })
@@ -118,19 +133,46 @@ pub fn group_button(
 pub fn icon_button(
     button_icon: Icon,
     label: &'static str,
-    shortcut: &'static str,
+    shortcut: Option<&'static str>,
     colors: Colors,
 ) -> Stateful<Div> {
-    interactive(label, colors)
+    icon_button_with_id(label, button_icon, label, shortcut, colors)
+}
+
+/// For buttons that appear more than once.
+pub fn icon_button_with_id(
+    id: impl Into<ElementId>,
+    button_icon: Icon,
+    label: &'static str,
+    shortcut: Option<&'static str>,
+    colors: Colors,
+) -> Stateful<Div> {
+    interactive(id, label, colors)
         .size(CONTROL_HEIGHT)
         .flex_none()
-        .rounded(px(6.0))
-        .border_color(colors.border)
-        .bg(colors.surface)
+        .rounded(CONTROL_RADIUS)
         .hover(|style| style.bg(colors.ink.opacity(HOVER_OPACITY)))
         .active(|style| style.bg(colors.ink.opacity(PRESS_OPACITY)))
         .child(icon(button_icon, colors.ink))
-        .tooltip(tooltip(label, Some(shortcut), colors))
+        .tooltip(tooltip(label, shortcut, colors))
+}
+
+pub fn text_button(
+    label: &'static str,
+    explanation: &'static str,
+    shortcut: Option<&'static str>,
+    colors: Colors,
+) -> Stateful<Div> {
+    interactive(label, explanation, colors)
+        .h(px(28.0))
+        .flex_none()
+        .px_3()
+        .rounded(px(8.0))
+        .bg(colors.raised)
+        .hover(|style| style.bg(colors.ink.opacity(HOVER_OPACITY)))
+        .active(|style| style.bg(colors.ink.opacity(PRESS_OPACITY)))
+        .child(label)
+        .tooltip(tooltip(explanation, shortcut, colors))
 }
 
 pub fn primary_button(
@@ -139,14 +181,15 @@ pub fn primary_button(
     shortcut: &'static str,
     colors: Colors,
 ) -> Stateful<Div> {
-    interactive(label, colors)
+    interactive(label, label, colors)
         .h(CONTROL_HEIGHT)
+        .flex_none()
         .gap_2()
         .px_4()
-        .rounded(px(6.0))
+        .rounded(CONTROL_RADIUS)
         .bg(colors.accent)
         .text_color(colors.on_accent)
-        .font_weight(FontWeight::MEDIUM)
+        .font_weight(FontWeight::SEMIBOLD)
         .hover(|style| style.opacity(0.9))
         .active(|style| style.opacity(0.8))
         .child(icon(button_icon, colors.on_accent))
@@ -154,10 +197,38 @@ pub fn primary_button(
         .tooltip(tooltip(label, Some(shortcut), colors))
 }
 
+/// A small pill, for example one device out of several.
+pub fn chip(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    chosen: bool,
+    colors: Colors,
+) -> Stateful<Div> {
+    let text = text.into();
+    let (ground, ink) =
+        if chosen { (colors.accent, colors.on_accent) } else { (colors.raised, colors.muted) };
+    interactive(id, text.clone(), colors)
+        .aria_selected(chosen)
+        .min_w_0()
+        .max_w(px(160.0))
+        .h(px(24.0))
+        .px_2()
+        .rounded_full()
+        .bg(ground)
+        .text_size(SECONDARY_TEXT)
+        .text_color(ink)
+        .hover(|style| style.opacity(0.85))
+        .child(div().min_w_0().truncate().child(text))
+}
+
 /// What all buttons share. The border is always there, so that focus does not move anything.
-fn interactive(label: &'static str, colors: Colors) -> Stateful<Div> {
+pub fn interactive(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    colors: Colors,
+) -> Stateful<Div> {
     div()
-        .id(label)
+        .id(id)
         .role(Role::Button)
         .aria_label(label)
         .tab_index(0)
@@ -185,23 +256,16 @@ impl Render for Tooltip {
             .gap_2()
             .px_2()
             .py_1()
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .border_1()
             .border_color(self.colors.border)
-            .bg(self.colors.surface)
+            .bg(self.colors.raised)
             .font_family(self.font.clone())
             .text_size(SECONDARY_TEXT)
             .text_color(self.colors.ink)
             .child(self.text.clone())
             .children(self.shortcut.map(|key| {
-                div()
-                    .px_1()
-                    .rounded(px(4.0))
-                    .border_1()
-                    .border_color(self.colors.border)
-                    .bg(self.colors.page)
-                    .text_color(self.colors.muted)
-                    .child(key)
+                div().px_1().rounded(px(4.0)).bg(self.colors.page).text_color(self.colors.muted).child(key)
             }))
     }
 }
@@ -219,18 +283,18 @@ pub fn tooltip(
     }
 }
 
-pub fn meter(ratio: f64, colors: Colors) -> Div {
+pub fn meter(ratio: f64, height: Pixels, colors: Colors) -> Div {
     let color = level_color(Level::of_used_ratio(ratio), colors);
-    let filled = relative(ratio.clamp(0.0, 1.0) as f32);
-    div()
-        .w_full()
-        .h(METER_HEIGHT)
-        .rounded_full()
-        .bg(color.opacity(TRACK_OPACITY))
-        .child(div().h_full().w(filled).rounded_full().bg(color))
+    let track = div().w_full().flex_none().rounded_full().bg(color.opacity(TRACK_OPACITY));
+    track.child(bar(ratio, color, height / 2.0).h(height))
 }
 
-fn level_color(level: Level, colors: Colors) -> Hsla {
+/// As wide as its share of the element around it.
+pub fn bar(ratio: f64, color: Hsla, radius: Pixels) -> Div {
+    div().w(relative(ratio.clamp(0.0, 1.0) as f32)).rounded(radius).bg(color)
+}
+
+pub fn level_color(level: Level, colors: Colors) -> Hsla {
     match level {
         Level::Normal => colors.accent,
         Level::Warning => colors.warning,

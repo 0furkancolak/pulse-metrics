@@ -1,36 +1,47 @@
-use gpui::{Hsla, WindowAppearance, rgb};
+use gpui::{Hsla, Rgba, WindowAppearance, rgb};
 
 use super::assets::Icon;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ThemeChoice {
-    System,
-    Light,
     Dark,
+    Light,
+    System,
 }
 
 impl ThemeChoice {
+    pub const ALL: [Self; 3] = [Self::Dark, Self::Light, Self::System];
+
     pub fn next(self) -> Self {
         match self {
-            Self::System => Self::Light,
-            Self::Light => Self::Dark,
-            Self::Dark => Self::System,
+            Self::Dark => Self::Light,
+            Self::Light => Self::System,
+            Self::System => Self::Dark,
+        }
+    }
+
+    /// The name in the preferences file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Dark => "dark",
+            Self::Light => "light",
+            Self::System => "system",
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::System => "Theme: system",
-            Self::Light => "Theme: light",
             Self::Dark => "Theme: dark",
+            Self::Light => "Theme: light",
+            Self::System => "Theme: system",
         }
     }
 
     pub fn icon(self) -> Icon {
         match self {
-            Self::System => Icon::SystemTheme,
-            Self::Light => Icon::LightTheme,
             Self::Dark => Icon::DarkTheme,
+            Self::Light => Icon::LightTheme,
+            Self::System => Icon::SystemTheme,
         }
     }
 
@@ -44,11 +55,14 @@ impl ThemeChoice {
     }
 }
 
-/// The accent and the second series stay distinguishable with color blindness, in both themes.
+/// One light on neutral ground. The second series is a neutral gray on purpose: it is always drawn
+/// below the middle line and named, so its color does not have to identify it.
 #[derive(Clone, Copy)]
 pub struct Colors {
     pub page: Hsla,
     pub surface: Hsla,
+    /// For things that lie on a surface, such as buttons.
+    pub raised: Hsla,
     pub border: Hsla,
     pub ink: Hsla,
     pub muted: Hsla,
@@ -59,34 +73,59 @@ pub struct Colors {
     pub critical: Hsla,
 }
 
+/// How much of the warning color the ground takes on while an alert is active.
+const ALARM_TINT: f32 = 0.10;
+const ALARM_BORDER_TINT: f32 = 0.35;
+
 impl Colors {
     fn light() -> Self {
         Self {
-            page: rgb(0xf7f8fa).into(),
-            surface: rgb(0xffffff).into(),
-            border: rgb(0xe4e7ec).into(),
-            ink: rgb(0x1a1d23).into(),
-            muted: rgb(0x667085).into(),
-            accent: rgb(0x3b6ff5).into(),
+            page: rgb(0xe9ece7).into(),
+            surface: rgb(0xfbfcfa).into(),
+            raised: rgb(0xedf0ea).into(),
+            border: rgb(0xd8ddd4).into(),
+            ink: rgb(0x14170f).into(),
+            muted: rgb(0x5d665c).into(),
+            accent: rgb(0x4c7a00).into(),
             on_accent: rgb(0xffffff).into(),
-            second_series: rgb(0xe0569b).into(),
-            warning: rgb(0xd97706).into(),
-            critical: rgb(0xdc2626).into(),
+            second_series: rgb(0x707c89).into(),
+            warning: rgb(0xb45309).into(),
+            critical: rgb(0xc81e1e).into(),
         }
     }
 
     fn dark() -> Self {
         Self {
-            page: rgb(0x15171c).into(),
-            surface: rgb(0x1d2027).into(),
-            border: rgb(0x2c313b).into(),
-            ink: rgb(0xe8eaed).into(),
-            muted: rgb(0x98a1b0).into(),
-            accent: rgb(0x6c93ff).into(),
-            on_accent: rgb(0x15171c).into(),
-            second_series: rgb(0xd9619f).into(),
-            warning: rgb(0xfbbf24).into(),
-            critical: rgb(0xf87171).into(),
+            page: rgb(0x0d0f12).into(),
+            surface: rgb(0x16191e).into(),
+            raised: rgb(0x21262d).into(),
+            border: rgb(0x2b3139).into(),
+            ink: rgb(0xf1f4ef).into(),
+            muted: rgb(0x929ba5).into(),
+            accent: rgb(0xb8f135).into(),
+            on_accent: rgb(0x11150a).into(),
+            second_series: rgb(0x8e9aa8).into(),
+            warning: rgb(0xffb224).into(),
+            critical: rgb(0xff6b6b).into(),
         }
     }
+
+    /// The same theme in the color of a warning.
+    pub fn alarmed(self) -> Self {
+        let tint = |color, amount| blend(color, self.warning, amount);
+        Self {
+            page: tint(self.page, ALARM_TINT),
+            surface: tint(self.surface, ALARM_TINT),
+            raised: tint(self.raised, ALARM_TINT),
+            border: tint(self.border, ALARM_BORDER_TINT),
+            accent: self.warning,
+            ..self
+        }
+    }
+}
+
+fn blend(base: Hsla, other: Hsla, amount: f32) -> Hsla {
+    let (base, other) = (Rgba::from(base), Rgba::from(other));
+    let mix = |from: f32, to: f32| from + (to - from) * amount;
+    Rgba { r: mix(base.r, other.r), g: mix(base.g, other.g), b: mix(base.b, other.b), a: base.a }.into()
 }

@@ -3,12 +3,22 @@
 use gpui::{Context, Div, FontWeight, ParentElement, StatefulInteractiveElement, Styled, div, px};
 
 use super::View;
-use super::widgets::{SECTION_TEXT, icon, primary_button};
+use super::widgets::{SECTION_TEXT, icon, primary_button, ring};
 use crate::gui::assets::Icon;
 use crate::gui::theme::Colors;
 
 pub fn loading(colors: Colors) -> Div {
-    message(Icon::App, "Taking the first measurement", "The charts appear in about a second.".into(), colors)
+    message(
+        Icon::App,
+        "Taking the first measurement",
+        "The panel lights up in about a second.".into(),
+        colors,
+    )
+}
+
+pub fn nothing_shown(colors: Colors) -> Div {
+    let explanation = "Press L to bring tiles back.".into();
+    message(Icon::Arrange, "Every tile is hidden", explanation, colors)
 }
 
 impl View {
@@ -21,16 +31,7 @@ impl View {
 }
 
 fn message(message_icon: Icon, title: &'static str, explanation: String, colors: Colors) -> Div {
-    let mark = div()
-        .flex()
-        .items_center()
-        .justify_center()
-        .size(px(48.0))
-        .rounded_full()
-        .border_1()
-        .border_color(colors.border)
-        .bg(colors.surface)
-        .child(icon(message_icon, colors.muted).size(px(24.0)));
+    let mark = ring(0.0, colors, icon(message_icon, colors.muted).size(px(24.0))).size(px(80.0));
     div()
         .size_full()
         .flex()
