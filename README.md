@@ -8,18 +8,18 @@ CPU, bellek, disk ve ağ ölçümlerini toplayan küçük bir Rust programı. Ü
 
 - `once`: o anki durumu okunur bir özet veya JSON olarak yazar ve çıkar.
 - `serve`: ölçümleri düzenli aralıklarla toplar ve yerel `/metrics` adresinde Prometheus metin biçiminde sunar.
-- `gui`: canlı bir gösterge paneli açar. İsteğe bağlıdır, `gui` özelliğiyle derlenmesi gerekir.
+- `gui`: son bir saati gösteren bir pencere açar. İsteğe bağlıdır, `gui` özelliğiyle derlenmesi gerekir.
 
-![Koyu temada gösterge paneli: büyük CPU değeri, halka biçiminde bellek göstergesi, çekirdeklerin ısı haritası, ağ, disk ve süreçler. Bütün grafiklerde aynı anı gösteren bir çizgi var.](docs/ekran-koyu.png)
+![Açık temada pencere: CPU, bellek, ağ ve disk için eksenli çizgi grafikler, çekirdekler, diskler, ağ arayüzleri ve süreçler için tablolar](docs/ekran.png)
 
 <details>
-<summary>Açık tema</summary>
+<summary>Koyu tema</summary>
 
-![Açık temada aynı panel](docs/ekran.png)
+![Koyu temada aynı pencere](docs/ekran-koyu.png)
 
 </details>
 
-Görüntüler gerçek pencereden, yapay disk, süreç ve geçmişle hazırlanmış bir ortamda alındı.
+Görüntüler macOS 27.3 üzerindeki gerçek pencereden alındı. İçindeki bütün ölçümler, diskler ve süreç adları uydurmadır: bu iş için ölçümlerin yerine yapay değer veren, depoda bulunmayan geçici bir derleme kullanıldı.
 
 ## Kurulum
 
@@ -123,7 +123,7 @@ notifications = on
 keep_history = on
 ```
 
-- Aşılan sınır pencerede ve `once --watch` görünümünde yazıyla gösterilir, pencerenin bütün rengi de uyarı tonuna döner. `once` uyarıyı stderr'e yazar ve 3 koduyla çıkar.
+- Aşılan sınır pencerede ve `once --watch` görünümünde yazıyla gösterilir. `once` uyarıyı stderr'e yazar ve 3 koduyla çıkar.
 - CPU sınırı pencerede ve terminalde canlı görünümde son bir dakikanın ortalamasına bakar. Tek seferlik `once` yalnızca yarım saniyelik ölçümünü bilir.
 - Bildirimler Linux'ta `notify-send`, macOS'ta `osascript` ile gösterilir. Sınır çevresinde gidip gelen bir değer 5 dakika içinde yeniden bildirilmez. `serve` bildirim göstermez, bunun için Prometheus uyarıları kullanılabilir.
 - Hatalı bir satır, satır numarasıyla birlikte hata olarak yazılır.
@@ -139,32 +139,35 @@ $ pulse-metrics gui
 
 Ubuntu'da derlemek için `libfontconfig-dev`, `libxkbcommon-x11-dev` ve `libwayland-dev`, çalıştırmak için bir Vulkan sürücüsü (örneğin `libvulkan1` ve `mesa-vulkan-drivers`) gerekir.
 
-Panel saniyede bir ölçer ve farklı boyda parçalardan oluşur. Pencere daraldıkça parçalar altı sütundan dörde ve ikiye yeniden dizilir.
+Pencere yalnızca çalıştığı bilgisayarı gösterir ve saniyede bir ölçer. Şu anki değerler birimleriyle yazılır, zaman içindeki değişim eksenli çizgi grafiklerde, diskler, ağ arayüzleri ve süreçler tablolarda durur. Pencere daraldıkça paneller altı sütundan dörde ve ikiye yeniden dizilir.
 
-- **Ortak zaman çizgisi:** Fareyle bir grafiğin üzerine gelindiğinde bütün parçalar o ana ait değerleri ve süreçleri gösterir.
-- **Geriye bakma:** Panel duraklatılabilir, son bir saat içinde gezilebilir. Alttaki şerit bütün saati gösterir, tıklanan yere gidilir.
-- **Ayrıntı:** Bir parçaya tıklandığında bütün pencereyi kaplar: eksenli grafik, en düşük, ortalama ve en yüksek değer, o andaki süreçler, ağ ve disk için aygıt seçimi.
+- **Ortak zaman çizgisi:** Fareyle bir grafiğin üzerine gelindiğinde bütün paneller o ana ait değerleri ve süreçleri gösterir.
+- **Geriye bakma:** Görünüm duraklatılabilir, son bir saat içinde gezilebilir. Alttaki şerit bütün saati gösterir, tıklanan yere gidilir.
+- **Ayrıntı:** Bir panele tıklandığında bütün pencereyi kaplar: büyük grafik, en düşük, ortalama ve en yüksek değer, o andaki süreçler, ağ ve disk için aygıt seçimi. Disk ve ağ arayüzü panelleri bütün satırların tablosunu açar.
 - **Süreçler:** Tam listede ad, PID, CPU, bellek ve çalışma süresi vardır. Ad veya PID ile aranabilir, her sütuna göre sıralanabilir. Dar pencerede PID ve süre gizlenir.
-- **Düzenleme:** Parçalar sürüklenerek veya oklarla taşınabilir, gizlenebilir. Düzen, tema ve aralık bir sonraki açılışta korunur.
+- **Düzenleme:** Paneller sürüklenerek veya oklarla taşınabilir, gizlenebilir. Düzen, tema ve aralık bir sonraki açılışta korunur.
 - **Mini pencere:** 260x120 boyutunda CPU, bellek ve ağ. Pencereyi elle küçültmek de aynı görünümü verir.
 - **Dışa aktarma:** Görünen zaman aralığı CSV veya JSON olarak `Downloads` klasörüne, yoksa ev klasörüne yazılır. Var olan dosyanın üzerine yazılmaz.
 - **Dolma tahmini:** En az 10 dakikalık ölçümde bir disk düzenli doluyorsa, bu hızla ne kadar süre kaldığı "Estimate" sözcüğüyle yazılır. Bu yalnızca son bir saatin eğilimidir.
-- Sıcaklık ve pil parçaları yalnızca makine bu değerleri bildiriyorsa görünür.
+- **Menü:** Seyrek kullanılan işler (kaydetme, düzenleme, mini pencere, görünüm) araç çubuğundaki üç noktalı menüde ve macOS'ta ekranın üstündeki menü çubuğunda bulunur.
+- Sıcaklık ve pil panelleri yalnızca makine bu değerleri bildiriyorsa görünür.
 
 | Tuş | İşlev |
 | --- | --- |
-| `1`, `2`, `3`, `4` | 1, 5, 15 dakika veya 1 saat |
-| Boşluk, `End` | Duraklatır veya sürdürür, canlı ana döner |
+| `1`, `2`, `3`, `4`, `Cmd` / `Ctrl` ile de | 1, 5, 15 dakika veya 1 saat |
+| Boşluk, `Cmd+P` / `Ctrl+P` | Duraklatır veya sürdürür |
+| `End` | Canlı ana döner |
 | Sol, sağ | Zamanda geri ve ileri gider |
 | `Shift` + sol, sağ | Zaman çizgisini kaydırır |
 | `/`, `Cmd+F` / `Ctrl+F` | Süreç arar |
 | `C`, `M` | Süreçleri CPU veya belleğe göre sıralar |
-| `L` | Parçaları düzenler |
-| `N` | Mini pencereye geçer veya geri döner |
-| `S`, `J` | CSV veya JSON olarak kaydeder |
-| `T` | Tema: koyu, açık, sistem |
-| `Tab`, `Shift+Tab`, `Enter` | Parçalar ve düğmeler arasında gezer, seçer |
-| `Esc` | Aramayı temizler, panele döner |
+| `L`, `Cmd+L` / `Ctrl+L` | Panelleri düzenler |
+| `N`, `Cmd+Shift+M` / `Ctrl+Shift+M` | Mini pencereye geçer veya geri döner |
+| `S`, `Cmd+S` / `Ctrl+S` | CSV olarak kaydeder |
+| `J`, `Cmd+Shift+S` / `Ctrl+Shift+S` | JSON olarak kaydeder |
+| `T`, `Cmd+T` / `Ctrl+T` | Görünüm: sistem, açık, koyu. İlk açılışta sistemin görünümü kullanılır |
+| `Tab`, `Shift+Tab`, `Enter` | Paneller ve düğmeler arasında gezer, seçer |
+| `Esc` | Menüyü kapatır, aramayı temizler, bütün panellere döner |
 | `R` | Ölçüm başlatılamadıysa yeniden dener |
 | Yukarı, aşağı, `Page Up`, `Page Down` | Kaydırır |
 | `Cmd+Q` / `Ctrl+Q`, `Cmd+W` / `Ctrl+W` | Programı kapatır |
@@ -199,10 +202,11 @@ Panel saniyede bir ölçer ve farklı boyda parçalardan oluşur. Pencere darald
 - Dört ayrı iş parçacığı istekleri yanıtlar. Bunlar yalnızca hazır sayfayı kopyalar, bu yüzden yavaş bir istemci toplamayı geciktirmez. `tests/serve.rs` bunu dört sessiz bağlantı açıkken sınar.
 - İstemcinin isteğini göndermek için 5 saniyesi, yanıtı okumak için de 5 saniyesi vardır. İstek başlığı 8 KiB ile sınırlıdır. İstemci kabul ettiğini bildirirse yanıt gzip ile sıkıştırılır.
 - CPU kullanımı iki okuma arasındaki farktır. Bu nedenle ilk ölçüm yaklaşık yarım saniye sürer.
-- Pencere aynı toplayıcıyı arka planda çalıştırır ve sonuçları en fazla 3601 örneklik bir geçmişte tutar. Her örnekte en çok 16 süreç saklanır, tam liste yalnızca son ölçüm için vardır. Uzun aralıklarda grafik her nokta için en yüksek değeri çizer, yani kısa sıçramalar kaybolmaz. Hızlar iki sayaç okumasının farkından hesaplanır, ölçülmeyen süreler grafikte boşluk olarak kalır.
-- Grafik eğrileri komşu iki ölçümün arasında kalır, yani yumuşatma olmayan bir tepe veya çukur göstermez.
+- Pencere aynı toplayıcıyı arka planda çalıştırır ve sonuçları en fazla 3601 örneklik bir geçmişte tutar. Her örnekte en çok 18 süreç saklanır, tam liste yalnızca son ölçüm için vardır. Uzun aralıklarda grafik her nokta için en yüksek değeri çizer, yani kısa sıçramalar kaybolmaz. Hızlar iki sayaç okumasının farkından hesaplanır, ölçülmeyen süreler grafikte boşluk olarak kalır.
+- Grafikler ölçümleri düz çizgiyle birleştirir. Bütün eksenler sıfırdan başlar.
 - Bellek baskısı Linux'ta `/proc/pressure/memory`, macOS'ta `sysctl` ile, pil durumu Linux'ta `/sys/class/power_supply`, macOS'ta `pmset` ile okunur. Bunun için ek paket kullanılmaz. Sıcaklıklar `sysinfo` ile gelir.
-- Terminal görünümü [`ratatui`](https://crates.io/crates/ratatui) ile çizilir.
+- Terminal görünümü [`ratatui`](https://crates.io/crates/ratatui) ile çizilir. Terminal penceresi kapandığında bir saniye içinde kendiliğinden biter.
+- Canlı görünümler hiç veri taşımamış ağ arayüzlerini listelemez, macOS'ta bunlardan bir düzineden fazla bulunur. `once` ve `/metrics` hepsini yazar.
 - Pencere simgeleri [Lucide](https://lucide.dev) kümesindendir ve programa gömülüdür. Lisansı `assets/icons/LICENSE` dosyasındadır.
 - Süreç adları yalnızca `once --top`, `once --watch` ve pencerede görünür, `/metrics` sayfasına konmaz. Süreç argümanları gizli değer içerebileceği için hiçbir yerde gösterilmez.
 - Aynı bağlama noktası iki kez görünürse yalnızca en üstteki yazılır, çünkü Prometheus yinelenen seriyi reddeder.
@@ -218,7 +222,7 @@ Release derlemesi, Linux x86_64, 4 çekirdekli sanal makine (Intel Xeon 2.60 GHz
 
 Tek toplama 1 ms'den kısa sürdü. `gui` özelliğiyle derlenen programda `serve` aynı CPU süresini, ama 7,9 MiB bellek kullandı. Değerler makineye, disk ve arayüz sayısına göre değişir. Güncel değerler `process_*` ölçümlerinden izlenebilir.
 
-Pencere aynı makinede, 1280x880 boyutunda, her durumda 56 saniye ölçüldü:
+Pencerenin önceki tasarımı aynı makinede, 1280x880 boyutunda, her durumda 56 saniye ölçüldü:
 
 | Görünüm | Bir çekirdeğin payı | Bellek (RSS) |
 | --- | --- | --- |
@@ -226,22 +230,27 @@ Pencere aynı makinede, 1280x880 boyutunda, her durumda 56 saniye ölçüldü:
 | Panel, diskten yüklenmiş dolu 1 saat | %7,4 | 168 MiB |
 | Mini pencere | %1,2 | 158 MiB |
 
-Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Fare panelin üzerinde gezerken pencere yeniden çizilir ve o sırada daha çok CPU kullanır. Bir saat boyunca açık kalan pencerede örneklerle birlikte süreç adları da saklanır, bu durumdaki bellek ölçülmedi.
+Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Bir Apple M4 üzerinde macOS 27.3 ile yeni tasarım, geliştirme derlemesiyle ve yaklaşık 830 süreç çalışırken 2 dakika ölçüldü: 1 dakikalık aralıkta bir çekirdeğin %6,6'sını kullandı, belleği açılışta 104 MiB, sonunda 48 MiB idi. Fare pencerenin üzerinde gezerken pencere yeniden çizilir ve o sırada daha çok CPU kullanır. Bir saat boyunca açık kalan pencerede örneklerle birlikte süreç adları da saklanır, bu durumdaki bellek ölçülmedi.
 
 ## Sınırlar
 
 - Yayımlanmış bir sürüm henüz yok. macOS paketi, `.app` ile çift tıklama, simge dosyası (`icon.icns`), imzalama ve Apple onayı bir Mac'te denenmedi. Çift tıklamayla açılış yalnızca Linux'ta, aynı klasör yapısıyla ve terminal olmadan sınandı.
-- **macOS'ta denenmedi.** Program ve pencere `aarch64-apple-darwin` hedefi için yalnızca `cargo clippy` denetiminden geçti. Pencere denetiminde `gpui_platform_apple` paketinin Linux'ta üretmediği gölgelendirici dosyası boş olarak eklendi, yani gölgelendiriciler denetlenmedi. Bir Mac'te bağlanmadı, çalıştırılmadı ve kaynak kullanımı ölçülmedi.
+- macOS'ta yalnızca macOS 27.3 çalıştıran bir Apple M4 üzerinde denendi: `once`, `once --watch`, `serve`, pencere, `pmset` ve `sysctl` çağrıları. Değerler `sysctl`, `memory_pressure`, `df`, `netstat`, `ioreg` ve `ps` çıktılarıyla karşılaştırıldı. Daha eski macOS sürümleri, Intel işlemciler ve pille çalışma denenmedi. `osascript` ile bildirim gösterme de denenmedi.
 - macOS'ta `sysinfo` her birim için bütün fiziksel diskin sayaçlarını verir. Bu yüzden disk etkinliği yalnızca başlangıç birimi ve çıkarılabilir diskler için yazılır, ikinci bir dahili disk görünmez.
-- Pencere yalnızca Linux'ta X11 (Xvfb) üzerinde ve yazılımla çizen Vulkan sürücüsüyle denendi. Wayland, gerçek ekran kartı ve sistem temasının değişmesi denenmedi. `DISPLAY` yanlışsa GPUI anlaşılır bir ileti yazar ama program panikle kapanır.
+- Pencere macOS'ta normal ve Retina ekranda, açık ve koyu görünümde denendi. Klavye, menü çubuğu ve düğmeler orada denendi, fareyle sürükleme ve fareyle grafikte gezinme denenmedi. Linux'ta pencerenin önceki tasarımı yalnızca X11 (Xvfb) üzerinde ve yazılımla çizen Vulkan sürücüsüyle denendi, yeni tasarım, Wayland ve gerçek ekran kartı denenmedi.
+- Linux'ta ulaşılamayan bir ekran (`DISPLAY` veya `WAYLAND_DISPLAY`) artık anlaşılır bir hatayla bildirilir. Bu değişiklik ve testleri yalnızca Mac'te yazıldı, Linux'ta henüz çalıştırılmadı.
 - Ölçümün başlatılamadığı hata ekranı yalnızca bilerek hata veren geçici bir derlemeyle görüldü.
-- macOS'taki `pmset`, `sysctl` ve `osascript` çağrıları gerçek sistemde denenmedi. `pmset` çıktısının okunması yalnızca örnek metinle sınandı.
-- Sıcaklık, pil ve takas parçaları Linux'ta yalnızca elle hazırlanmış sistem dosyalarıyla görüldü, çünkü sanal makinede sensör, pil ve takas alanı yok. Bildirim gerçek bir masaüstünde değil, çağrıyı kaydeden sahte bir `notify-send` ile denendi.
+- Sıcaklık, pil ve takas panelleri Linux'ta yalnızca elle hazırlanmış sistem dosyalarıyla görüldü, çünkü sanal makinede sensör, pil ve takas alanı yok. Bildirim gerçek bir masaüstünde değil, çağrıyı kaydeden sahte bir `notify-send` ile denendi.
 - Pencere yalnızca açıkken ölçer. Diskten geri yüklenen anlarda süreç listesi yoktur, geçmişe bakılırken bellek baskısı, pil durumu ve tek tek sensörler gösterilmez.
 - Mini pencere diğer pencerelerin üstünde kalmaya zorlanmaz ve ekran köşesine kendisi taşınmaz. Pencereleri kendisi yerleştiren masaüstlerinde boyut değişmeyebilir.
 - Süreç arama alanı imleç taşıma, metin seçme ve IME ile yazmayı desteklemez.
 - Süreçler sonlandırılamaz, pencere yalnızca gösterir.
-- APFS birimleri aynı alanı paylaştığı için macOS'ta birimlerin boş alanlarını toplamak yanıltıcı olabilir.
+- macOS'ta aynı APFS kapsayıcısındaki birimler aynı boş alanı paylaşır, örneğin `/` ve `/System/Volumes/Data` hep aynı değerleri gösterir. Bu değerleri toplamak yanıltıcı olur. Boş alan Finder'daki gibi silinebilir (purgeable) dosyaları da içerir, bu yüzden `df` çıktısından büyüktür: denemede 47,9 GiB'a karşı 42,9 GiB.
+- macOS'ta kullanılabilir bellek, çekirdeğin `memory_pressure` ile yazdığı orana denktir ve sıkıştırılmış belleği kullanılmış sayar. `top` içindeki "unused" değeri yalnızca bomboş sayfaları sayar ve çok daha küçüktür.
+- macOS'ta başka kullanıcılara ait süreçlerin (örneğin `root`) değerleri okunamaz. CPU ve bellekleri 0, çalışma süreleri `-` (JSON'da `null`) görünür.
+- macOS bazı sıcaklık algılayıcıları için -22 °C gibi anlamsız değerler bildirir. Program bunları olduğu gibi yazar.
+- macOS'ta çekirdekler numarayla listelenir, performans ve verimlilik çekirdekleri ayrılmaz.
+- `once --watch` çalışırken `SIGTERM` ile sonlandırılırsa terminal ham kipte kalır, `reset` komutuyla düzeltilebilir. `Q`, `Esc` ve Ctrl-C terminali eski haline getirir.
 - Linux'ta aynı diskin bind mount'u ayrı bir dosya sistemi olarak listelenir. Bütün dosya sistemlerini toplamak o diski birden fazla kez sayar. Toplam gerekiyorsa `device` etiketi başına tek değer alınabilir: `sum(max by (instance, device) (host_filesystem_size_bytes))`.
 - Linux'ta `tmpfs`, `squashfs`, NFS ve CIFS gibi dosya sistemleri listelenmez. Listelenen bir dosya sistemi yanıt vermezse toplama bekler ve eski sayfa sunulmaya devam eder. Bu durum `pulse_metrics_last_collection_timestamp_seconds` ile fark edilebilir.
 - Linux'ta adı geçerli UTF-8 olmayan tek bir bağlama noktası bütün dosya sistemlerinin kaybolmasına yol açar, çünkü `sysinfo` bağlama listesini okuyamayınca boş liste döndürür. Dosya sistemi bulunamadığında program stderr'e bir kez uyarı yazar, disk ölçümleri sayfada yer almaz ve diğer ölçümler sürer. İlgili bağlama noktası kaldırılınca disk ölçümleri geri gelir.

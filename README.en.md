@@ -8,11 +8,18 @@ A small Rust program that measures CPU, memory, disks and network. It shows them
 
 - `once` prints the current state as a readable summary or as JSON, or keeps a live view open in the terminal.
 - `serve` collects at a fixed interval and offers the values to Prometheus on a local `/metrics` address.
-- `gui` opens an instrument panel with an hour of history. It is optional and needs the `gui` build feature.
+- `gui` opens a window with the last hour as line charts and tables. It is optional and needs the `gui` build feature.
 
-![The panel in its dark theme: a large CPU value, a memory ring, a heat map of the cores, network, disks and processes](docs/ekran-koyu.png)
+![The window in its light theme: line charts with axes for CPU, memory, network and disks, tables for cores, disks, network interfaces and processes](docs/ekran.png)
 
-The picture shows the real window with made-up disks, processes and history.
+<details>
+<summary>Dark theme</summary>
+
+![The same window in its dark theme](docs/ekran-koyu.png)
+
+</details>
+
+The pictures show the real window on macOS 27.3. Every value, disk and process name in them is invented: a temporary build, which is not in the repository, supplied them in place of measurements.
 
 ## Installation
 
@@ -62,12 +69,13 @@ The [Turkish README](README.md) lists every metric, every key of the window and 
 
 ## Limits
 
-- **Never run on a Mac.** The code for macOS was only checked by the compiler front end on Linux. The app, its icon, signing and the notarization by Apple are untried.
-- The window was only tried on X11 with a software Vulkan driver, not on Wayland and not on a real graphics card.
-- Temperature, battery and swap tiles were only seen with made-up system files, and notifications only with a stand-in for `notify-send`.
+- On macOS it was tried only on macOS 27.3 with an Apple M4: `once`, `once --watch`, `serve` and the window, with values compared to the tools of the system. Older versions of macOS, Intel processors, notifications, dragging panels with the mouse, the packaged app, signing and the notarization by Apple are untried.
+- On Linux, only the earlier design of the window was tried, on X11 with a software Vulkan driver. The new design, Wayland, a real graphics card and the new error message for an unreachable display were not run there.
+- On Linux, temperature, battery and swap were only seen with made-up system files, and notifications only with a stand-in for `notify-send`.
 - `/metrics` has no authentication and no TLS. It listens on `127.0.0.1` unless told otherwise.
 - Process names never appear in `/metrics`, and process arguments are not shown anywhere.
 - Inside a container the values describe the machine and not the limits of the container.
+- On macOS, volumes of one APFS container show the same free space, which counts purgeable files like Finder does and is therefore larger than in `df`. Processes of other users, such as `root`, show 0 for CPU and memory and no running time.
 - There are no GPU metrics, and processes cannot be ended from the window.
 
 ## License
