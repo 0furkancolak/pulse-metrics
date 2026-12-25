@@ -1,22 +1,28 @@
-mod panels;
+mod cards;
+mod placeholder;
+mod plot;
+mod processes;
+mod toolbar;
 mod widgets;
 
 use gpui::{
-    AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Pixels, Render,
-    ScrollHandle, StatefulInteractiveElement, Styled, Task, WeakEntity, Window, div, point,
-    prelude::FluentBuilder, px,
+    AnyElement, AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Pixels,
+    Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Task, WeakEntity, Window, div,
+    point, px,
 };
 
+use super::fonts::{interface_font, tabular_digits};
+use super::layout::Columns;
 use super::state::{COLLECTION_INTERVAL, Dashboard, TimeRange};
 use super::theme::{Colors, ThemeChoice};
 use super::{
-    CloseWindow, FocusNext, FocusPrevious, OrderByCpu, OrderByMemory, ScrollDown, ScrollPageDown,
+    CloseWindow, FocusNext, FocusPrevious, OrderByCpu, OrderByMemory, Retry, ScrollDown, ScrollPageDown,
     ScrollPageUp, ScrollUp, ShowFifteenMinutes, ShowFiveMinutes, ShowOneMinute, SwitchTheme,
 };
 use crate::collector::{Collector, ProcessScope};
 use crate::ranking::ProcessOrder;
-use crate::units::{format_bytes, format_duration};
-use widgets::option_button;
+use placeholder::loading;
+use widgets::BODY_TEXT;
 
 const SCROLL_STEP: Pixels = px(48.0);
 
@@ -24,6 +30,7 @@ pub struct View {
     dashboard: Dashboard,
     theme: ThemeChoice,
     problem: Option<String>,
+    font: SharedString,
     focus: FocusHandle,
     scroll: ScrollHandle,
     /// Dropping the task stops the collection.
@@ -39,6 +46,7 @@ impl View {
             dashboard: Dashboard::new(),
             theme: ThemeChoice::System,
             problem: None,
+            font: interface_font(cx),
             focus,
             scroll: ScrollHandle::new(),
             _collection: start_collecting(cx),
@@ -77,52 +85,35 @@ impl View {
         self.scroll.bounds().size.height
     }
 
-    fn toolbar(&self, colors: Colors, cx: &mut Context<Self>) -> impl IntoElement {
-        let ranges = TimeRange::ALL.map(|range| {
-            option_button(range.label(), self.dashboard.range == range, colors)
-                .on_click(cx.listener(move |view, _, _, cx| view.show_range(range, cx)))
-        });
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_x_3()
-            .gap_y_2()
-            .p_3()
-            .border_b_1()
-            .border_color(colors.border)
-            .children(ranges)
-            .child(
-                option_button(self.theme.label(), false, colors)
-                    .on_click(cx.listener(|view, _, _, cx| view.switch_theme(cx))),
-            )
-            .children(self.status().into_iter().map(|text| div().text_color(colors.muted).child(text)))
+    /// Starts over after a failure, there is nothing to repeat while measuring works.
+    fn retry(&mut self, cx: &mut Context<Self>) {
+        if self.problem.take().is_some() {
+            self._collection = start_collecting(cx);
+            cx.notify();
+        }
     }
 
-    fn status(&self) -> Vec<String> {
-        let Some(snapshot) = self.dashboard.latest() else { return vec!["Measuring…".to_owned()] };
-        let load = snapshot.load.map(|load| {
-            format!("Load {:.2} {:.2} {:.2}", load.one_minute, load.five_minutes, load.fifteen_minutes)
-        });
-        let uptime = snapshot.uptime_seconds.map(|seconds| format!("Up {}", format_duration(seconds)));
-        let own = self.dashboard.process(std::process::id()).map(|process| {
-            let memory = format_bytes(process.resident_bytes);
-            format!("This window {:.1}% CPU, {memory}", process.cpu_ratio * 100.0)
-        });
-        [load, uptime, own].into_iter().flatten().collect()
+    fn content(&self, columns: Columns, colors: Colors, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(problem) = &self.problem {
+            return self.failure(problem, colors, cx).into_any_element();
+        }
+        let Some(snapshot) = self.dashboard.latest() else {
+            return loading(colors).into_any_element();
+        };
+        div()
+            .id("content")
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .child(self.cards(snapshot, columns, colors, cx))
+            .into_any_element()
     }
 }
 
 impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = self.theme.colors(window.appearance());
-        let content = div()
-            .id("content")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            .child(self.panels(colors, cx));
+        let columns = Columns::for_width(window.viewport_size().width.into());
         div()
             .track_focus(&self.focus)
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
@@ -142,6 +133,7 @@ impl Render for View {
                 cx.listener(|view, _: &OrderByMemory, _, cx| view.order_processes(ProcessOrder::Memory, cx)),
             )
             .on_action(cx.listener(|view, _: &SwitchTheme, _, cx| view.switch_theme(cx)))
+            .on_action(cx.listener(|view, _: &Retry, _, cx| view.retry(cx)))
             .on_action(cx.listener(|view, _: &ScrollUp, _, cx| view.scroll_by(-SCROLL_STEP, cx)))
             .on_action(cx.listener(|view, _: &ScrollDown, _, cx| view.scroll_by(SCROLL_STEP, cx)))
             .on_action(cx.listener(|view, _: &ScrollPageUp, _, cx| view.scroll_by(-view.page_height(), cx)))
@@ -151,10 +143,12 @@ impl Render for View {
             .flex_col()
             .bg(colors.page)
             .text_color(colors.ink)
-            .text_sm()
-            .child(self.toolbar(colors, cx))
-            .when_some(self.problem.clone(), |root, problem| root.child(div().p_3().child(problem)))
-            .child(content)
+            .font_family(self.font.clone())
+            .font_features(tabular_digits())
+            .text_size(BODY_TEXT)
+            .line_height(px(20.0))
+            .child(self.toolbar(columns, colors, cx))
+            .child(div().flex_1().min_h_0().child(self.content(columns, colors, cx)))
     }
 }
 
@@ -165,7 +159,7 @@ fn start_collecting(cx: &mut Context<View>) -> Task<()> {
         let mut collector = match created {
             Ok(collector) => collector,
             Err(error) => {
-                let problem = format!("Measuring is not possible: {error}");
+                let problem = error.to_string();
                 let _ = view.update(cx, |view, cx| {
                     view.problem = Some(problem);
                     cx.notify();

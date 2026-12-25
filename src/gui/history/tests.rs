@@ -1,7 +1,14 @@
 use super::*;
 
 fn sample(unix_seconds: f64) -> Sample {
-    Sample { unix_seconds, cpu_ratio: 0.5, core_ratios: vec![], memory_used_bytes: 0, rates: None }
+    Sample {
+        unix_seconds,
+        cpu_ratio: 0.5,
+        core_ratios: vec![],
+        memory_used_bytes: 0,
+        load: None,
+        rates: None,
+    }
 }
 
 fn history(times: impl IntoIterator<Item = f64>) -> History {

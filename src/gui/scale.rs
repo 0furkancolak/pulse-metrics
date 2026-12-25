@@ -25,6 +25,13 @@ pub fn memory_axis(total_bytes: u64) -> Axis {
     }
 }
 
+/// Whole and half numbers stay readable because the limit is a power of two.
+pub fn load_axis(peak: f64) -> Axis {
+    let limit = (peak.ceil() as u32).checked_next_power_of_two().unwrap_or(u32::MAX);
+    let limit = f64::from(limit);
+    Axis { limit, labels: [limit.to_string(), (limit / 2.0).to_string(), "0".into()] }
+}
+
 /// Powers of two are round numbers in binary units, and so are their halves.
 pub fn rate_axis(peak: f64) -> Axis {
     let limit = (peak.ceil() as u64).max(SMALLEST_RATE_LIMIT).checked_next_power_of_two().unwrap_or(u64::MAX);

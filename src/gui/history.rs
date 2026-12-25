@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 
 use super::rates::Rates;
 use super::state::COLLECTION_INTERVAL;
+use crate::snapshot::LoadAverage;
 
 #[cfg(test)]
 mod tests;
@@ -17,6 +18,7 @@ pub struct Sample {
     pub cpu_ratio: f64,
     pub core_ratios: Vec<f64>,
     pub memory_used_bytes: u64,
+    pub load: Option<LoadAverage>,
     /// Missing for the first sample, a rate needs two.
     pub rates: Option<Rates>,
 }

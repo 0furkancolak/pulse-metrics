@@ -3,11 +3,14 @@ use gpui::{
     Styled, Window, canvas, fill, point, px, size,
 };
 
+use super::curve;
 use super::history::Point;
 
 const LINE_WIDTH: Pixels = px(2.0);
 const HAIRLINE: Pixels = px(1.0);
-const WASH_OPACITY: f32 = 0.1;
+const WASH_OPACITY: f32 = 0.12;
+/// Points closer than this are joined by straight lines, a curve would look the same.
+const SMOOTH_FROM: Pixels = px(3.0);
 /// Top, middle and bottom, where the axis labels are.
 const GRID_POSITIONS: [f32; 3] = [0.0, 0.5, 1.0];
 
@@ -80,10 +83,10 @@ impl Chart {
 }
 
 fn paint_line(positions: &[Position<Pixels>], color: Hsla, window: &mut Window) {
-    let [first, rest @ ..] = positions else { return };
+    let [first, ..] = positions else { return };
     let mut path = PathBuilder::stroke(LINE_WIDTH);
     path.move_to(*first);
-    rest.iter().for_each(|position| path.line_to(*position));
+    connect(&mut path, positions);
     paint(path, color, window);
 }
 
@@ -91,10 +94,24 @@ fn paint_wash(positions: &[Position<Pixels>], bottom: Pixels, color: Hsla, windo
     let [first, .., last] = positions else { return };
     let mut path = PathBuilder::fill();
     path.move_to(point(first.x, bottom));
-    positions.iter().for_each(|position| path.line_to(*position));
+    path.line_to(*first);
+    connect(&mut path, positions);
     path.line_to(point(last.x, bottom));
     path.close();
     paint(path, color.opacity(WASH_OPACITY), window);
+}
+
+/// Continues a path that is already at the first position.
+fn connect(path: &mut PathBuilder, positions: &[Position<Pixels>]) {
+    let [first, rest @ .., last] = positions else { return };
+    let average_distance = (last.x - first.x) / (rest.len() + 1) as f32;
+    if average_distance < SMOOTH_FROM {
+        positions[1..].iter().for_each(|position| path.line_to(*position));
+        return;
+    }
+    for (position, controls) in positions[1..].iter().zip(curve::smooth(positions)) {
+        path.cubic_bezier_to(*position, controls.first, controls.second);
+    }
 }
 
 /// A path without any area, such as a single point, cannot be built and has nothing to show.

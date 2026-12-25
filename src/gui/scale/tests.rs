@@ -30,3 +30,10 @@ fn values_carry_their_unit() {
     assert_eq!(format_rate(1536.4), "1.5 KiB/s");
     assert_eq!(format_percent(0.1234), "12.3%");
 }
+
+#[test]
+fn load_axes_end_at_a_power_of_two() {
+    assert_eq!(load_axis(0.0).labels, ["1", "0.5", "0"]);
+    assert_eq!(load_axis(2.3).labels, ["4", "2", "0"]);
+    assert!(load_axis(f64::INFINITY).limit.is_finite());
+}

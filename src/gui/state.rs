@@ -29,6 +29,14 @@ impl TimeRange {
         }
     }
 
+    pub fn shortcut(self) -> &'static str {
+        match self {
+            Self::OneMinute => "1",
+            Self::FiveMinutes => "2",
+            Self::FifteenMinutes => "3",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::OneMinute => "1 min",
@@ -74,6 +82,7 @@ impl Dashboard {
             cpu_ratio: snapshot.cpu.average_ratio,
             core_ratios: snapshot.cpu.core_ratios.clone(),
             memory_used_bytes: snapshot.memory.total_bytes.saturating_sub(snapshot.memory.available_bytes),
+            load: snapshot.load,
             rates: self.latest.as_ref().and_then(|earlier| Rates::between(earlier, &snapshot)),
         });
         self.latest = Some(snapshot);

@@ -1,8 +1,13 @@
 //! The window. Everything that can be decided without one lives in `state` and below it.
 
+mod assets;
 mod chart;
+mod curve;
 mod display;
+mod fonts;
 mod history;
+mod layout;
+mod level;
 mod rates;
 mod scale;
 mod state;
@@ -37,6 +42,7 @@ actions!(
         ScrollDown,
         ScrollPageUp,
         ScrollPageDown,
+        Retry,
     ]
 );
 
@@ -45,7 +51,8 @@ const FAILURE: i32 = 1;
 
 pub fn run() -> io::Result<()> {
     display::ensure_available()?;
-    gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed).run(|cx: &mut App| {
+    let application = gpui_platform::application().with_assets(assets::Assets);
+    application.with_quit_mode(QuitMode::LastWindowClosed).run(|cx: &mut App| {
         bind_keys(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.set_menus([Menu::new(APP_NAME).items([MenuItem::action("Quit Pulse Metrics", Quit)])]);
@@ -69,6 +76,7 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("c", OrderByCpu, None),
         KeyBinding::new("m", OrderByMemory, None),
         KeyBinding::new("t", SwitchTheme, None),
+        KeyBinding::new("r", Retry, None),
         KeyBinding::new("up", ScrollUp, None),
         KeyBinding::new("down", ScrollDown, None),
         KeyBinding::new("pageup", ScrollPageUp, None),
@@ -77,7 +85,7 @@ fn bind_keys(cx: &mut App) {
 }
 
 fn open_window(cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(1000.0), px(820.0)), cx);
+    let bounds = Bounds::centered(None, size(px(1200.0), px(760.0)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(340.0), px(320.0))),
