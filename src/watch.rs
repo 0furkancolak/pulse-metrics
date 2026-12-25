@@ -4,6 +4,7 @@ mod screen;
 mod session;
 
 use std::io::{self, ErrorKind, IsTerminal};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -17,6 +18,9 @@ use crate::notification;
 use crate::ranking::ProcessOrder;
 use crate::settings::{Settings, Switch};
 use session::Session;
+
+/// Drawing to a closed terminal fails, which is how the live view notices it.
+const REDRAW_INTERVAL: Duration = Duration::from_secs(1);
 
 pub fn run(options: &OnceOptions, interval: Duration, settings: &Settings) -> io::Result<()> {
     if options.format == OutputFormat::Text && io::stdout().is_terminal() {
@@ -50,8 +54,12 @@ fn show_live(options: &OnceOptions, interval: Duration, settings: &Settings) -> 
     let mut session = Session::new(options.top_processes, settings.thresholds.clone());
     let mut terminal = ratatui::try_init()?;
     let result = repeat(&mut terminal, &mut collector, &mut session, interval, settings.notifications);
-    ratatui::try_restore()?;
-    result
+    let cursor_shown = terminal.show_cursor();
+    let restored = ratatui::try_restore();
+    // Dropping it prints an error when the cursor could not be shown, and that print panics when
+    // the terminal is gone.
+    std::mem::forget(terminal);
+    result.and(cursor_shown).and(restored)
 }
 
 fn repeat(
@@ -61,6 +69,7 @@ fn repeat(
     interval: Duration,
     notifications: Switch,
 ) -> io::Result<()> {
+    let keys = read_keys()?;
     loop {
         let next_collection = Instant::now() + interval;
         let new_alerts = session.record(collector.collect());
@@ -69,26 +78,44 @@ fn repeat(
         }
         loop {
             terminal.draw(|frame| screen::draw(frame, session))?;
-            match wait_for_key(next_collection)? {
-                Some(key) if asks_to_quit(key) => return Ok(()),
-                Some(key) => react(key, session),
-                None => break,
+            let remaining = next_collection.saturating_duration_since(Instant::now());
+            match keys.recv_timeout(remaining.min(REDRAW_INTERVAL)) {
+                Ok(key) => {
+                    let key = key?;
+                    if asks_to_quit(key) {
+                        return Ok(());
+                    }
+                    react(key, session);
+                }
+                Err(RecvTimeoutError::Timeout) if Instant::now() < next_collection => {}
+                Err(RecvTimeoutError::Timeout) => break,
+                Err(RecvTimeoutError::Disconnected) => return Err(io::Error::other("reading keys ended")),
             }
         }
     }
 }
 
-/// Returns nothing when the time is up. A resized window also ends the wait early, as a key
-/// without a meaning, so that the view is drawn again.
-fn wait_for_key(deadline: Instant) -> io::Result<Option<KeyEvent>> {
-    while event::poll(deadline.saturating_duration_since(Instant::now()))? {
-        match event::read()? {
-            Event::Key(key) if key.kind == KeyEventKind::Press => return Ok(Some(key)),
-            Event::Resize(..) => return Ok(Some(KeyEvent::from(KeyCode::Null))),
-            _ => {}
+/// Reads in a thread of its own, because reading from a closed terminal never returns.
+fn read_keys() -> io::Result<Receiver<io::Result<KeyEvent>>> {
+    let (sender, keys) = mpsc::channel();
+    thread::Builder::new().spawn(move || forward_keys(&sender))?;
+    Ok(keys)
+}
+
+/// A resized window is forwarded as a key without a meaning, so that the view is drawn again.
+fn forward_keys(sender: &Sender<io::Result<KeyEvent>>) {
+    loop {
+        let key = match event::read() {
+            Ok(Event::Key(key)) if key.kind == KeyEventKind::Press => Ok(key),
+            Ok(Event::Resize(..)) => Ok(KeyEvent::from(KeyCode::Null)),
+            Ok(_) => continue,
+            Err(error) => Err(error),
+        };
+        let has_failed = key.is_err();
+        if sender.send(key).is_err() || has_failed {
+            return;
         }
     }
-    Ok(None)
 }
 
 fn asks_to_quit(key: KeyEvent) -> bool {
