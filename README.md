@@ -6,7 +6,16 @@ CPU, bellek, disk ve ağ ölçümlerini toplayan küçük bir Rust programı. Ü
 - `serve`: ölçümleri düzenli aralıklarla toplar ve yerel `/metrics` adresinde Prometheus metin biçiminde sunar.
 - `gui`: canlı grafikli bir pencere açar. İsteğe bağlıdır, `gui` özelliğiyle derlenmesi gerekir.
 
-![Pencere: CPU, bellek, disk ve ağ grafikleri, disk doluluğu ve süreçler](docs/ekran.png)
+![Açık temada pencere: CPU, bellek, yük, ağ, disk etkinliği ve disk doluluğu kartları, süreçler ve çekirdekler](docs/ekran.png)
+
+<details>
+<summary>Koyu tema</summary>
+
+![Koyu temada aynı pencere](docs/ekran-koyu.png)
+
+</details>
+
+Görüntüler gerçek pencereden, yapay disk ve süreçlerle hazırlanmış bir ortamda alındı.
 
 ## Çalıştırma
 
@@ -78,7 +87,7 @@ $ pulse-metrics gui
 
 Ubuntu'da derlemek için `libfontconfig-dev`, `libxkbcommon-x11-dev` ve `libwayland-dev`, çalıştırmak için bir Vulkan sürücüsü (örneğin `libvulkan1` ve `mesa-vulkan-drivers`) gerekir.
 
-Pencere saniyede bir ölçer ve son 1, 5 veya 15 dakikayı gösterir. Fareyle bir grafiğin üzerine gelindiğinde bütün grafiklerde o ana ait değerler yazılır.
+Pencere saniyede bir ölçer ve son 1, 5 veya 15 dakikayı gösterir. Her kartta güncel değer ve alan grafiği vardır. Doluluk %85 ve %95'i geçince bellek ve disk kartlarında simgeli bir uyarı çıkar. Pencere genişliğine göre kartlar bir, iki veya üç sütuna dizilir. Fareyle bir grafiğin üzerine gelindiğinde bütün grafiklerde o ana ait değerler yazılır.
 
 | Tuş | İşlev |
 | --- | --- |
@@ -86,6 +95,7 @@ Pencere saniyede bir ölçer ve son 1, 5 veya 15 dakikayı gösterir. Fareyle bi
 | `C`, `M` | Süreçleri CPU veya belleğe göre sıralar |
 | `T` | Tema: sistem, açık, koyu |
 | `Tab`, `Shift+Tab`, `Enter` | Düğmeler arasında gezer ve seçer |
+| `R` | Ölçüm başlatılamadıysa yeniden dener |
 | Yukarı, aşağı, `Page Up`, `Page Down` | Kaydırır |
 | `Cmd+Q` / `Ctrl+Q`, `Cmd+W` / `Ctrl+W` | Programı kapatır |
 
@@ -116,6 +126,8 @@ Pencere saniyede bir ölçer ve son 1, 5 veya 15 dakikayı gösterir. Fareyle bi
 - İstemcinin isteğini göndermek için 5 saniyesi, yanıtı okumak için de 5 saniyesi vardır. İstek başlığı 8 KiB ile sınırlıdır.
 - CPU kullanımı iki okuma arasındaki farktır. Bu nedenle ilk ölçüm yaklaşık yarım saniye sürer.
 - Pencere aynı toplayıcıyı arka planda çalıştırır ve sonuçları en fazla 901 örneklik bir geçmişte tutar. Hızlar iki sayaç okumasının farkından hesaplanır, ölçülmeyen süreler grafikte boşluk olarak kalır.
+- Grafik eğrileri komşu iki ölçümün arasında kalır, yani yumuşatma olmayan bir tepe veya çukur göstermez.
+- Pencere simgeleri [Lucide](https://lucide.dev) kümesindendir ve programa gömülüdür. Lisansı `assets/icons/LICENSE` dosyasındadır.
 - Süreç adları yalnızca `once --top` ve pencerede görünür, `/metrics` sayfasına konmaz. Süreç argümanları gizli değer içerebileceği için hiçbir yerde gösterilmez.
 - Aynı bağlama noktası iki kez görünürse yalnızca en üstteki yazılır, çünkü Prometheus yinelenen seriyi reddeder.
 
@@ -130,13 +142,15 @@ Release derlemesi, Linux x86_64, 4 çekirdekli sanal makine (Intel Xeon 2.60 GHz
 
 Tek toplama 1 ms'den kısa sürdü. `gui` özelliğiyle derlenen programda `serve` aynı CPU süresini, ama 7,4 MiB bellek kullandı. Değerler makineye, disk ve arayüz sayısına göre değişir. Güncel değerler `process_*` ölçümlerinden izlenebilir.
 
-Pencere aynı makinede, 1000x820 boyutunda ve 1 dakikalık aralık seçiliyken 56 saniye ölçüldü: bir çekirdeğin %3,9'u ve 149 MiB bellek. Geçmiş dolduktan sonra 15 dakikalık aralıkta aynı ölçüm %8,7 ve 165 MiB verdi. Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Pencere fare üzerinde gezerken yeniden çizildiği için o sırada daha çok CPU kullanır.
+Pencere aynı makinede, 1200x760 boyutunda ve 1 dakikalık aralık seçiliyken 56 saniye ölçüldü: bir çekirdeğin %4,1'i ve 157 MiB bellek. Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Pencere fare üzerinde gezerken yeniden çizildiği için o sırada daha çok CPU kullanır.
 
 ## Sınırlar
 
 - **macOS'ta denenmedi.** Program ve pencere `aarch64-apple-darwin` hedefi için yalnızca `cargo clippy` denetiminden geçti. Pencere denetiminde `gpui_platform_apple` paketinin Linux'ta üretmediği gölgelendirici dosyası boş olarak eklendi, yani gölgelendiriciler denetlenmedi. Bir Mac'te bağlanmadı, çalıştırılmadı ve kaynak kullanımı ölçülmedi.
 - macOS'ta `sysinfo` her birim için bütün fiziksel diskin sayaçlarını verir. Bu yüzden disk etkinliği yalnızca başlangıç birimi ve çıkarılabilir diskler için yazılır, ikinci bir dahili disk görünmez.
 - Pencere yalnızca Linux'ta X11 (Xvfb) üzerinde ve yazılımla çizen Vulkan sürücüsüyle denendi. Wayland, gerçek ekran kartı ve sistem temasının değişmesi denenmedi. `DISPLAY` yanlışsa GPUI anlaşılır bir ileti yazar ama program panikle kapanır.
+- Ölçümün başlatılamadığı hata ekranı yalnızca bilerek hata veren geçici bir derlemeyle görüldü.
+- Pencerede süreç arama yoktur, en çok kaynak kullanan 10 süreç listelenir.
 - Pencere yalnızca açıkken ölçer, geçmişi kapanınca silinir.
 - APFS birimleri aynı alanı paylaştığı için macOS'ta birimlerin boş alanlarını toplamak yanıltıcı olabilir.
 - Linux'ta aynı diskin bind mount'u ayrı bir dosya sistemi olarak listelenir. Bütün dosya sistemlerini toplamak o diski birden fazla kez sayar. Toplam gerekiyorsa `device` etiketi başına tek değer alınabilir: `sum(max by (instance, device) (host_filesystem_size_bytes))`.
