@@ -2,10 +2,12 @@ mod arranging;
 mod chrome;
 mod collection;
 mod detail;
+mod menu;
 mod mini;
 mod placeholder;
 mod plot;
 mod process_table;
+mod tables;
 mod tiles;
 mod widgets;
 
@@ -13,26 +15,21 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, AppContext, Context, Div, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Pixels, Render, ScrollHandle, SharedString, Size, StatefulInteractiveElement, Styled, Task,
-    UniformListScrollHandle, Window, div, point, px,
+    AnyElement, App, AppContext, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Pixels, Render, ScrollHandle, SharedString, Size,
+    StatefulInteractiveElement, Styled, Task, UniformListScrollHandle, Window, div, point, px,
 };
 
 use super::board::{Board, Columns, Tile};
 use super::export::{self, Format};
 use super::fonts::{interface_font, tabular_digits};
 use super::history::Sample;
+use super::keys::{self, Command, InputMode, Run, Scroll};
 use super::preferences::Preferences;
-use super::state::{Dashboard, Step, TimeRange, Traffic};
+use super::state::{Dashboard, Traffic};
 use super::theme::{Colors, ThemeChoice};
-use super::{
-    ArrangeTiles, CloseWindow, CursorBack, CursorForward, FocusNext, FocusPrevious, FollowLive, GoBack,
-    MIN_WINDOW_SIZE, OrderByCpu, OrderByMemory, PanBack, PanForward, Retry, SaveCsv, SaveJson, ScrollDown,
-    ScrollPageDown, ScrollPageUp, ScrollUp, SearchProcesses, ShowFifteenMinutes, ShowFiveMinutes,
-    ShowOneHour, ShowOneMinute, SwitchTheme, ToggleMini, TogglePause, WINDOW_SIZE,
-};
+use super::{MIN_WINDOW_SIZE, WINDOW_SIZE};
 use crate::paths;
-use crate::ranking::ProcessOrder;
 use collection::start_collecting;
 use mini::is_too_small_for_board;
 use placeholder::loading;
@@ -40,9 +37,6 @@ use widgets::BODY_TEXT;
 
 const SCROLL_STEP: Pixels = px(48.0);
 const NOTICE_DURATION: Duration = Duration::from_secs(12);
-/// Key bindings without a modifier only work outside of a text field.
-pub const BROWSING: &str = "Browsing";
-const TYPING: &str = "Typing";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Page {
@@ -51,11 +45,18 @@ pub enum Page {
     Detail(Tile),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Menu {
+    Open,
+    Closed,
+}
+
 pub struct View {
     dashboard: Dashboard,
     board: Board,
     theme: ThemeChoice,
     page: Page,
+    menu: Menu,
     /// The size to return to from the mini window.
     size_before_mini: Option<Size<Pixels>>,
     problem: Option<String>,
@@ -87,6 +88,7 @@ impl View {
             board: preferences.board,
             theme: preferences.theme,
             page: Page::Board,
+            menu: Menu::Closed,
             size_before_mini: None,
             problem: None,
             notice: None,
@@ -131,19 +133,60 @@ impl View {
         cx.notify();
     }
 
-    fn show_range(&mut self, range: TimeRange, cx: &mut Context<Self>) {
-        self.dashboard.range = range;
-        self.save_preferences(cx);
+    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = &event.keystroke;
+        if key.key == "tab" {
+            if key.modifiers.shift {
+                window.focus_prev(cx)
+            } else {
+                window.focus_next(cx)
+            }
+            return cx.stop_propagation();
+        }
+        let is_searching = self.search_focus.is_focused(window);
+        if matches!(key.key.as_str(), "enter" | "space") && !self.focus.is_focused(window) {
+            // Presses the button that has the focus.
+            return;
+        }
+        let mode = if is_searching { InputMode::Search } else { InputMode::Browse };
+        if let Some(command) = keys::command_for(key, mode) {
+            self.run(command, window, cx);
+            cx.stop_propagation();
+        }
     }
 
-    fn order_processes(&mut self, order: ProcessOrder, cx: &mut Context<Self>) {
-        self.dashboard.process_order = order;
+    fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        let menu = std::mem::replace(&mut self.menu, Menu::Closed);
+        match command {
+            Command::ToggleMenu if menu == Menu::Closed => self.menu = Menu::Open,
+            Command::ToggleMenu => {}
+            Command::GoBack if menu == Menu::Open => {}
+            Command::GoBack => self.go_back(window, cx),
+            Command::ShowRange(range) => {
+                self.dashboard.range = range;
+                self.save_preferences(cx);
+            }
+            Command::TogglePause => self.dashboard.toggle_hold(),
+            Command::FollowLive => {
+                self.dashboard.follow();
+                self.dashboard.move_cursor(None);
+            }
+            Command::Pan(step) => self.dashboard.pan(step),
+            Command::MoveCursor(step) => self.dashboard.step_cursor(step),
+            Command::SearchProcesses => self.search_processes(window, cx),
+            Command::OrderProcesses(order) => self.dashboard.process_order = order,
+            Command::ToggleArranging => self.toggle_arranging(),
+            Command::ToggleMini => self.toggle_mini(window),
+            Command::Save(format) => self.export(format, cx),
+            Command::ChangeTheme => {
+                self.theme = self.theme.next();
+                self.save_preferences(cx);
+            }
+            Command::Scroll(scroll) => self.scroll(scroll),
+            Command::DismissNotice => self.notice = None,
+            Command::Retry => self.retry(cx),
+        }
         cx.notify();
-    }
-
-    fn switch_theme(&mut self, cx: &mut Context<Self>) {
-        self.theme = self.theme.next();
-        self.save_preferences(cx);
     }
 
     fn switch_device(&mut self, traffic: Traffic, cx: &mut Context<Self>) {
@@ -151,29 +194,8 @@ impl View {
         cx.notify();
     }
 
-    fn toggle_hold(&mut self, cx: &mut Context<Self>) {
-        self.dashboard.toggle_hold();
-        cx.notify();
-    }
-
-    fn follow_live(&mut self, cx: &mut Context<Self>) {
-        self.dashboard.follow();
-        self.dashboard.move_cursor(None);
-        cx.notify();
-    }
-
-    fn pan(&mut self, step: Step, cx: &mut Context<Self>) {
-        self.dashboard.pan(step);
-        cx.notify();
-    }
-
     fn look_at(&mut self, position: f64, cx: &mut Context<Self>) {
         self.dashboard.look_at(position);
-        cx.notify();
-    }
-
-    fn step_cursor(&mut self, step: Step, cx: &mut Context<Self>) {
-        self.dashboard.step_cursor(step);
         cx.notify();
     }
 
@@ -205,15 +227,13 @@ impl View {
         if !is_searching && !has_query {
             self.page = Page::Board;
         }
-        cx.notify();
     }
 
-    fn toggle_arranging(&mut self, cx: &mut Context<Self>) {
+    fn toggle_arranging(&mut self) {
         self.page = if self.page == Page::Arranging { Page::Board } else { Page::Arranging };
-        cx.notify();
     }
 
-    fn toggle_mini(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn toggle_mini(&mut self, window: &mut Window) {
         let current = window.viewport_size();
         let target = match self.size_before_mini.take() {
             Some(earlier) => earlier,
@@ -224,7 +244,6 @@ impl View {
             }
         };
         window.resize(target);
-        cx.notify();
     }
 
     fn export(&mut self, format: Format, cx: &mut Context<Self>) {
@@ -250,37 +269,40 @@ impl View {
         }
     }
 
-    fn scroll_by(&mut self, distance: Pixels, cx: &mut Context<Self>) {
-        let scroll = self.active_scroll();
-        let lowest = -scroll.max_offset().y;
-        let target = (scroll.offset().y - distance).clamp(lowest, px(0.0));
-        scroll.set_offset(point(px(0.0), target));
-        cx.notify();
-    }
-
-    fn page_height(&self) -> Pixels {
-        self.active_scroll().bounds().size.height
+    fn scroll(&self, scroll: Scroll) {
+        let handle = self.active_scroll();
+        let page = handle.bounds().size.height;
+        let distance = match scroll {
+            Scroll::Up => -SCROLL_STEP,
+            Scroll::Down => SCROLL_STEP,
+            Scroll::PageUp => -page,
+            Scroll::PageDown => page,
+        };
+        let lowest = -handle.max_offset().y;
+        let target = (handle.offset().y - distance).clamp(lowest, px(0.0));
+        handle.set_offset(point(px(0.0), target));
     }
 
     /// Starts over after a failure, there is nothing to repeat while measuring works.
     fn retry(&mut self, cx: &mut Context<Self>) {
         if self.problem.take().is_some() {
             self._collection = start_collecting(cx);
-            cx.notify();
         }
     }
 
     fn content(&self, window: &Window, colors: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let columns = Columns::for_width(window.viewport_size().width.into());
+        let frame = div().size_full().flex().flex_col();
         if let Some(problem) = &self.problem {
-            return self.failure(problem, colors, cx).into_any_element();
+            let toolbar = self.bare_toolbar(window, colors);
+            return frame.child(toolbar).child(self.failure(problem, colors, cx)).into_any_element();
         }
         let Some(snapshot) = self.dashboard.latest() else {
-            return loading(colors).into_any_element();
+            return frame.child(self.bare_toolbar(window, colors)).child(loading(colors)).into_any_element();
         };
         if is_too_small_for_board(window.viewport_size()) {
-            return self.mini(snapshot, colors, cx).into_any_element();
+            return self.mini(snapshot, window, colors, cx).into_any_element();
         }
-        let columns = Columns::for_width(window.viewport_size().width.into());
         // Known since the last frame, which is soon enough for a window that is redrawn every second.
         let height = self.scroll.bounds().size.height;
         let page = match self.page {
@@ -289,75 +311,45 @@ impl View {
         };
         let scrolling_page =
             div().id("page").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).child(page);
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .child(self.header(columns, colors, cx))
-            .child(self.banners(colors, cx))
+        frame
+            .child(self.toolbar(columns, window, colors, cx))
+            .child(self.time_bar(columns, colors, cx))
+            .children(self.alerts(colors))
             .child(scrolling_page)
-            .child(self.footer(columns, colors, cx))
+            .child(self.status_bar(snapshot, columns, colors, cx))
+            .children(self.menu(colors, cx))
             .into_any_element()
     }
+}
+
+/// Runs a command when a button is clicked.
+fn on_click(command: Command, cx: &Context<View>) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    cx.listener(move |view, event: &ClickEvent, window, cx| {
+        // Some buttons lie on a panel that opens when it is clicked.
+        cx.stop_propagation();
+        // After a click with the mouse the keys are shortcuts again.
+        if !event.is_keyboard() {
+            view.focus.focus(window, cx);
+        }
+        view.run(command, window, cx);
+    })
 }
 
 impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = self.theme.colors(window.appearance());
-        let colors = if self.dashboard.alerts.is_empty() { colors } else { colors.alarmed() };
-        let context = if self.search_focus.is_focused(window) { TYPING } else { BROWSING };
-        let root = div().track_focus(&self.focus).key_context(context);
-        self.with_actions(root, cx)
+        div()
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|view, Run(command): &Run, window, cx| view.run(*command, window, cx)))
+            .on_key_down(cx.listener(Self::on_key))
             .size_full()
-            .bg(colors.page)
-            .text_color(colors.ink)
+            .relative()
+            .bg(colors.panel)
+            .text_color(colors.text)
             .font_family(self.font.clone())
             .font_features(tabular_digits())
             .text_size(BODY_TEXT)
             .line_height(px(20.0))
             .child(self.content(window, colors, cx))
     }
-}
-
-impl View {
-    fn with_actions(&self, root: Div, cx: &mut Context<Self>) -> Div {
-        let root = root
-            .on_action(|_: &CloseWindow, window, _| window.remove_window())
-            .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
-            .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
-            .on_action(cx.listener(|view, _: &GoBack, window, cx| view.go_back(window, cx)))
-            .on_action(cx.listener(|view, _: &SearchProcesses, window, cx| view.search_processes(window, cx)))
-            .on_action(cx.listener(|view, _: &ToggleMini, window, cx| view.toggle_mini(window, cx)))
-            .on_action(cx.listener(|view, _: &ArrangeTiles, _, cx| view.toggle_arranging(cx)))
-            .on_action(cx.listener(|view, _: &OrderByCpu, _, cx| view.order_processes(ProcessOrder::Cpu, cx)))
-            .on_action(
-                cx.listener(|view, _: &OrderByMemory, _, cx| view.order_processes(ProcessOrder::Memory, cx)),
-            )
-            .on_action(cx.listener(|view, _: &SwitchTheme, _, cx| view.switch_theme(cx)))
-            .on_action(cx.listener(|view, _: &Retry, _, cx| view.retry(cx)))
-            .on_action(cx.listener(|view, _: &SaveCsv, _, cx| view.export(Format::Csv, cx)))
-            .on_action(cx.listener(|view, _: &SaveJson, _, cx| view.export(Format::Json, cx)))
-            .on_action(cx.listener(|view, _: &ScrollUp, _, cx| view.scroll_by(-SCROLL_STEP, cx)))
-            .on_action(cx.listener(|view, _: &ScrollDown, _, cx| view.scroll_by(SCROLL_STEP, cx)))
-            .on_action(cx.listener(|view, _: &ScrollPageUp, _, cx| view.scroll_by(-view.page_height(), cx)))
-            .on_action(cx.listener(|view, _: &ScrollPageDown, _, cx| view.scroll_by(view.page_height(), cx)));
-        with_time_actions(root, cx)
-    }
-}
-
-fn with_time_actions(root: Div, cx: &mut Context<View>) -> Div {
-    root.on_action(cx.listener(|view, _: &TogglePause, _, cx| view.toggle_hold(cx)))
-        .on_action(cx.listener(|view, _: &FollowLive, _, cx| view.follow_live(cx)))
-        .on_action(cx.listener(|view, _: &PanBack, _, cx| view.pan(Step::Back, cx)))
-        .on_action(cx.listener(|view, _: &PanForward, _, cx| view.pan(Step::Forward, cx)))
-        .on_action(cx.listener(|view, _: &CursorBack, _, cx| view.step_cursor(Step::Back, cx)))
-        .on_action(cx.listener(|view, _: &CursorForward, _, cx| view.step_cursor(Step::Forward, cx)))
-        .on_action(cx.listener(|view, _: &ShowOneMinute, _, cx| view.show_range(TimeRange::OneMinute, cx)))
-        .on_action(
-            cx.listener(|view, _: &ShowFiveMinutes, _, cx| view.show_range(TimeRange::FiveMinutes, cx)),
-        )
-        .on_action(
-            cx.listener(|view, _: &ShowFifteenMinutes, _, cx| view.show_range(TimeRange::FifteenMinutes, cx)),
-        )
-        .on_action(cx.listener(|view, _: &ShowOneHour, _, cx| view.show_range(TimeRange::OneHour, cx)))
 }

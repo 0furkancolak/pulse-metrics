@@ -41,6 +41,24 @@ fn the_reason_for_a_missing_window_is_reported() {
     assert!(failure_message(Command::new(PROGRAM).arg("gui")).contains(WHY_NO_WINDOW));
 }
 
+/// A display server that is named but not there once ended the program with a panic.
+#[test]
+#[cfg(all(feature = "gui", target_os = "linux"))]
+fn an_unreachable_display_is_an_error() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let output = Command::new(PROGRAM)
+        .arg("gui")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_SOCKET")
+        .env("WAYLAND_DISPLAY", folder.join("no-such-socket"))
+        .env("XDG_RUNTIME_DIR", folder)
+        .output()
+        .unwrap();
+    let message = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{message}");
+    assert!(message.contains("cannot open a window"), "{message}");
+}
+
 #[test]
 fn a_double_click_on_the_app_opens_the_window() {
     let program = app_bundle("double-click");

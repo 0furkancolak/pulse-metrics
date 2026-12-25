@@ -41,6 +41,7 @@ pub enum Tile {
     Swap,
     Cores,
     Network,
+    Interfaces,
     DiskSpace,
     DiskActivity,
     Processes,
@@ -49,18 +50,19 @@ pub enum Tile {
 }
 
 impl Tile {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Cpu,
         Self::Memory,
         Self::Load,
         Self::Swap,
-        Self::Cores,
         Self::Network,
-        Self::DiskSpace,
         Self::DiskActivity,
-        Self::Processes,
         Self::Temperature,
         Self::Battery,
+        Self::Processes,
+        Self::Cores,
+        Self::DiskSpace,
+        Self::Interfaces,
     ];
 
     pub fn title(self) -> &'static str {
@@ -71,6 +73,7 @@ impl Tile {
             Self::Swap => "Swap",
             Self::Cores => "Cores",
             Self::Network => "Network",
+            Self::Interfaces => "Interfaces",
             Self::DiskSpace => "Disk space",
             Self::DiskActivity => "Disk activity",
             Self::Processes => "Processes",
@@ -88,6 +91,7 @@ impl Tile {
             Self::Swap => "swap",
             Self::Cores => "cores",
             Self::Network => "network",
+            Self::Interfaces => "interfaces",
             Self::DiskSpace => "disk_space",
             Self::DiskActivity => "disk_activity",
             Self::Processes => "processes",
@@ -104,10 +108,8 @@ impl Tile {
     fn size(self, columns: Columns) -> (usize, usize) {
         match (self, columns) {
             (Self::Load | Self::Swap | Self::Temperature | Self::Battery, _) => (1, 1),
-            (Self::Network | Self::DiskActivity, _) => (2, 1),
-            (Self::Cpu, Columns::Wide) => (3, 2),
-            (Self::Cpu | Self::Processes, Columns::Medium) => (4, 2),
-            (Self::Processes, Columns::Wide) => (4, 2),
+            (Self::Cpu | Self::Network, Columns::Wide) => (3, 2),
+            (Self::Processes | Self::Cores, _) => (2, 4),
             _ => (2, 2),
         }
     }

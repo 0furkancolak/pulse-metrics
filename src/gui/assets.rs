@@ -30,28 +30,21 @@ macro_rules! icons {
 }
 
 icons! {
-    App => "activity.svg",
     Incoming => "arrow-down.svg",
     Outgoing => "arrow-up.svg",
     Back => "arrow-left.svg",
     Earlier => "chevron-left.svg",
+    // Also marks what opens on a click.
     Later => "chevron-right.svg",
     Pause => "pause.svg",
     Resume => "play.svg",
     Search => "search.svg",
-    Mini => "picture-in-picture-2.svg",
     FullSize => "maximize-2.svg",
-    Arrange => "layout-dashboard.svg",
-    Done => "check.svg",
     Hide => "eye-off.svg",
     Show => "plus.svg",
+    More => "ellipsis.svg",
     Close => "x.svg",
-    SystemTheme => "monitor.svg",
-    LightTheme => "sun.svg",
-    DarkTheme => "moon.svg",
     Warning => "triangle-alert.svg",
-    Critical => "octagon-alert.svg",
-    Retry => "rotate-cw.svg",
 }
 
 pub struct Assets;

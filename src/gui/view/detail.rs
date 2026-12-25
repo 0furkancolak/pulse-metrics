@@ -1,23 +1,23 @@
-//! One tile over the whole window.
+//! One panel over the whole window.
 
 use gpui::{Context, Div, FontWeight, ParentElement, Pixels, StatefulInteractiveElement, Styled, div, px};
 
 use super::View;
-use super::plot::mirrored_limit;
-use super::tiles::{GAP, PAGE_PADDING, TILE_RADIUS, traffic_names};
-use super::widgets::{SECONDARY_TEXT, ValueSize, chip, meter, secondary, value};
+use super::plot::traffic_axis;
+use super::tiles::{all_devices, format_celsius, right_text, traffic_names};
+use super::widgets::{Choice, SMALL_TEXT, choice, meter, secondary, title};
 use crate::gui::board::{Columns, Tile};
 use crate::gui::chart::Series;
-use crate::gui::history::{KEPT_PROCESSES, Sample};
+use crate::gui::history::Sample;
 use crate::gui::scale::{Axis, format_known, load_axis, memory_axis, percent_axis};
 use crate::gui::state::Traffic;
 use crate::gui::theme::Colors;
-use crate::snapshot::{Filesystem, Snapshot};
+use crate::snapshot::Snapshot;
 use crate::units::{format_bytes, format_count, format_percent, format_rate, printable};
 
-const HEAT_COLUMNS: usize = 90;
-const CORE_ROW_HEIGHT: Pixels = px(24.0);
-const SIDE_WIDTH: Pixels = px(320.0);
+const SIDE_WIDTH: Pixels = px(360.0);
+const MIN_CHART_HEIGHT: Pixels = px(220.0);
+const MIN_CORE_HEIGHT: Pixels = px(28.0);
 
 /// A name and the text of its value.
 type Reading = (String, String);
@@ -40,46 +40,55 @@ impl View {
         colors: Colors,
         cx: &mut Context<Self>,
     ) -> Div {
-        let page = div().p(PAGE_PADDING).flex().gap(GAP);
-        if tile == Tile::Processes {
-            return page
-                .h(height)
-                .child(panel(colors).flex_1().child(self.process_table(columns, colors, cx)));
+        let explanation = secondary(explanation(tile), colors).flex_none();
+        let whole_page = match tile {
+            Tile::Processes => return div().h(height).child(self.process_table(columns, colors, cx)),
+            Tile::DiskSpace => Some(self.disk_page(colors)),
+            Tile::Interfaces => Some(self.interface_page(snapshot, colors)),
+            _ => None,
+        };
+        if let Some(page) = whole_page {
+            return part().child(explanation).child(page);
         }
-        let main = panel(colors).flex_1().children(self.main_part(tile, snapshot, colors, cx));
-        let side = panel(colors)
-            .child(heading("Processes at this moment"))
-            .child(self.process_bars(KEPT_PROCESSES, colors).justify_start().gap_1());
+        let main = part().flex_1().child(explanation).children(self.main_part(tile, snapshot, colors, cx));
+        let side = part()
+            .border_color(colors.border)
+            .child(div().font_weight(FontWeight::SEMIBOLD).child("Processes at this moment"))
+            .child(self.top_process_table(colors, cx));
         match columns {
-            Columns::Wide => page.h(height).child(main).child(side.w(SIDE_WIDTH).flex_none()),
-            Columns::Medium | Columns::Narrow => page.flex_col().child(main.flex_none()).child(side),
+            Columns::Wide => {
+                let side = side.w(SIDE_WIDTH).flex_none().border_l_1();
+                div().flex().min_h(height).child(main).child(side)
+            }
+            Columns::Medium | Columns::Narrow => {
+                div().flex().flex_col().child(main.flex_none()).child(side.border_t_1())
+            }
         }
     }
 
     fn main_part(&self, tile: Tile, snapshot: &Snapshot, colors: Colors, cx: &mut Context<Self>) -> Vec<Div> {
-        match tile {
-            Tile::Cores => return self.core_rows(colors, cx),
-            Tile::DiskSpace => {
-                return self
-                    .dashboard
-                    .described_filesystems()
-                    .iter()
-                    .map(|disk| self.disk_details(disk, colors))
-                    .collect();
-            }
-            _ => {}
+        if tile == Tile::Cores {
+            let count = self.dashboard.described_sample().map_or(0, |sample| sample.core_ratios.len());
+            let rows = self.core_rows(count, colors, cx).min_h(MIN_CORE_HEIGHT * count as f32);
+            let time_labels = self.time_labels().px(px(60.0)).text_size(SMALL_TEXT).text_color(colors.muted);
+            return vec![rows, time_labels];
         }
         let Some(measurement) = self.measurement(tile, snapshot, colors) else {
             return vec![secondary("This system does not report it.", colors)];
         };
-        let readings = measurement.readings.into_iter().map(|(name, text)| {
-            let value = value(&text, ValueSize::Large, colors);
-            div().flex().flex_col().child(value).child(secondary(name, colors))
-        });
-        let mut parts = vec![div().flex().flex_wrap().gap_x_8().gap_y_2().children(readings)];
-        parts.extend(traffic_of(tile).map(|traffic| self.device_chips(traffic, colors, cx)));
-        parts.push(self.labeled_chart("detail", measurement.series, measurement.axis, colors, cx));
-        parts.push(statistics_row(measurement.statistics, colors));
+        let mut parts = vec![match traffic_of(tile) {
+            Some(traffic) => div()
+                .flex()
+                .flex_wrap()
+                .justify_between()
+                .gap_2()
+                .child(self.traffic_values(traffic, colors))
+                .child(self.device_choices(traffic, colors, cx)),
+            None => readings_row(measurement.readings, colors),
+        }];
+        let chart = self.labeled_chart("detail", measurement.series, measurement.axis, colors, cx);
+        parts.push(chart.min_h(MIN_CHART_HEIGHT));
+        parts.push(readings_row(measurement.statistics, colors));
         if tile == Tile::Temperature && self.dashboard.describes_present() {
             parts.push(sensor_list(snapshot, colors));
         }
@@ -92,7 +101,7 @@ impl View {
         let single = |readings, select: fn(&Sample) -> Option<f64>, axis: Axis, format: fn(f64) -> String| {
             Measurement {
                 readings,
-                series: vec![self.area(colors, select)],
+                series: vec![self.series(colors.accent, select)],
                 axis,
                 statistics: self.summary("", format, select),
             }
@@ -100,11 +109,8 @@ impl View {
         let bytes: fn(f64) -> String = |bytes| format_bytes(bytes as u64);
         Some(match tile {
             Tile::Cpu => {
-                let name = format!(
-                    "average of {}",
-                    format_count(sample.core_ratios.len(), "logical core", "logical cores")
-                );
-                let readings = vec![(name, format_percent(sample.cpu_ratio))];
+                let cores = format_count(sample.core_ratios.len(), "logical core", "logical cores");
+                let readings = vec![(format!("average of {cores}"), format_percent(sample.cpu_ratio))];
                 single(readings, |sample| Some(sample.cpu_ratio), percent_axis(), format_percent)
             }
             Tile::Memory => {
@@ -133,13 +139,13 @@ impl View {
                 ];
                 let readings = averages.map(|(name, average)| (name.into(), format!("{average:.2}")));
                 let one_minute: fn(&Sample) -> Option<f64> = |sample| Some(sample.load?.one_minute);
-                let axis = load_axis(self.area(colors, one_minute).peak());
+                let axis = load_axis(self.series(colors.accent, one_minute).peak());
                 single(readings.into(), one_minute, axis, |load| format!("{load:.2}"))
             }
             Tile::Temperature => {
-                let readings =
-                    vec![("hottest sensor".into(), format_known(sample.hottest_celsius, format_celsius))];
+                let hottest = format_known(sample.hottest_celsius, format_celsius);
                 let axis = Axis { limit: 100.0, labels: ["100 °C", "50 °C", "0 °C"].map(String::from) };
+                let readings = vec![("hottest sensor".into(), hottest)];
                 single(readings, |sample| sample.hottest_celsius, axis, format_celsius)
             }
             Tile::Battery => {
@@ -148,39 +154,19 @@ impl View {
                 let readings = vec![(state, format_known(sample.battery_ratio, format_percent))];
                 single(readings, |sample| sample.battery_ratio, percent_axis(), format_percent)
             }
-            Tile::Network => self.traffic_measurement(Traffic::Network, sample, colors),
-            Tile::DiskActivity => self.traffic_measurement(Traffic::Disk, sample, colors),
-            Tile::Cores | Tile::DiskSpace | Tile::Processes => return None,
+            Tile::Network => self.traffic_measurement(Traffic::Network, colors),
+            Tile::DiskActivity => self.traffic_measurement(Traffic::Disk, colors),
+            Tile::Cores | Tile::DiskSpace | Tile::Interfaces | Tile::Processes => return None,
         })
     }
 
-    fn traffic_measurement(&self, traffic: Traffic, sample: &Sample, colors: Colors) -> Measurement {
+    fn traffic_measurement(&self, traffic: Traffic, colors: Colors) -> Measurement {
         let (incoming, outgoing) = traffic_names(traffic);
-        let flow = self.dashboard.flow(traffic, sample);
-        let series = self.mirrored(traffic, colors);
-        let Axis { limit, labels: [highest, ..] } = mirrored_limit(&series);
-        let mut statistics = self
-            .summary(incoming, format_rate, |sample| Some(self.dashboard.flow(traffic, sample)?.incoming));
-        statistics.extend(
-            self.summary(outgoing, format_rate, |sample| {
-                Some(self.dashboard.flow(traffic, sample)?.outgoing)
-            }),
-        );
-        Measurement {
-            readings: vec![
-                (
-                    format!("{incoming}, above the middle"),
-                    format_known(flow.map(|flow| flow.incoming), format_rate),
-                ),
-                (
-                    format!("{outgoing}, below the middle"),
-                    format_known(flow.map(|flow| flow.outgoing), format_rate),
-                ),
-            ],
-            series,
-            axis: Axis { limit, labels: [highest.clone(), "0".into(), highest] },
-            statistics,
-        }
+        let flow = |sample: &Sample| self.dashboard.flow(traffic, sample);
+        let series = self.traffic_series(traffic, colors);
+        let mut statistics = self.summary(incoming, format_rate, |sample| Some(flow(sample)?.incoming));
+        statistics.extend(self.summary(outgoing, format_rate, |sample| Some(flow(sample)?.outgoing)));
+        Measurement { readings: Vec::new(), axis: traffic_axis(&series), series, statistics }
     }
 
     fn summary(
@@ -192,55 +178,38 @@ impl View {
         let Some(statistics) = self.dashboard.statistics(select) else { return Vec::new() };
         let entries =
             [("lowest", statistics.lowest), ("average", statistics.average), ("highest", statistics.highest)];
-        let entries =
-            entries.map(|(name, value)| (format!("{subject} {name}").trim().to_owned(), format(value)));
-        entries.into()
+        entries.map(|(name, value)| (format!("{subject} {name}").trim().to_owned(), format(value))).into()
     }
 
-    fn device_chips(&self, traffic: Traffic, colors: Colors, cx: &mut Context<Self>) -> Div {
+    fn device_choices(&self, traffic: Traffic, colors: Colors, cx: &mut Context<Self>) -> Div {
         let devices = self.dashboard.devices(traffic).into_iter().map(Some);
-        let chips = std::iter::once(None).chain(devices).enumerate().map(|(index, device)| {
-            let text = device.as_deref().map_or("All devices".to_owned(), printable);
-            let is_chosen = self.dashboard.chosen_device(traffic) == device.as_deref();
-            chip(("device", index), text, is_chosen, colors).on_click(cx.listener(move |view, _, _, cx| {
+        let choices = std::iter::once(None).chain(devices).enumerate().map(|(index, device)| {
+            let text = device.as_deref().map_or(all_devices(traffic).to_owned(), printable);
+            let is_chosen = Choice::when(self.dashboard.chosen_device(traffic) == device.as_deref());
+            choice(("device", index), text, is_chosen, colors).on_click(cx.listener(move |view, _, _, cx| {
                 view.dashboard.choose_device(traffic, device.clone());
                 cx.notify();
             }))
         });
-        div().flex().flex_wrap().gap_1().children(chips)
+        div().flex().flex_wrap().gap_1().children(choices)
     }
+}
 
-    fn core_rows(&self, colors: Colors, cx: &mut Context<Self>) -> Vec<Div> {
-        let ratios = self.dashboard.described_sample().map_or(&[][..], |sample| &sample.core_ratios);
-        let height = CORE_ROW_HEIGHT * ratios.len() as f32;
-        let labels = ratios.iter().enumerate().map(|(core, ratio)| {
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(secondary(format!("Core {core}"), colors))
-                .child(format!("{:.0}%", ratio * 100.0))
-        });
-        let labels = div().w(px(96.0)).flex_none().flex().flex_col().children(labels);
-        let map = self.heat_map("detail-heat", HEAT_COLUMNS, colors, cx).flex_1().min_w_0();
-        let time_labels = self.time_labels().pl(px(108.0)).text_size(SECONDARY_TEXT).text_color(colors.muted);
-        vec![
-            secondary("Brighter means busier. The number is the usage at the chosen moment.", colors),
-            div().flex_1().min_h(height).flex().gap_3().child(labels).child(map),
-            time_labels,
-        ]
-    }
-
-    fn disk_details(&self, filesystem: &Filesystem, colors: Colors) -> Div {
-        let device = format!(
-            "{} with {}, {} of {} available",
-            printable(&filesystem.device),
-            printable(&filesystem.fstype),
-            format_bytes(filesystem.available_bytes),
-            format_bytes(filesystem.size_bytes),
-        );
-        self.space_row(filesystem, colors).child(secondary(device, colors).px_3())
+/// Says in words what a page shows.
+fn explanation(tile: Tile) -> &'static str {
+    match tile {
+        Tile::Cpu => "How busy all cores are together. Point at the chart to see an earlier moment.",
+        Tile::Memory => "Memory that programs cannot get back at once. Files kept for speed are not counted.",
+        Tile::Load => "How many programs run or wait to run, on average. The chart shows the last minute.",
+        Tile::Swap => "Memory that was moved to the disk to make room.",
+        Tile::Cores => "How busy each core is, from 0 to 100%.",
+        Tile::Network => "What this computer receives and sends. Traffic with itself is not counted.",
+        Tile::Interfaces => "What each network interface moves now, and in all since it came up.",
+        Tile::DiskSpace => "The fullest disk first. Volumes that share one container share their free space.",
+        Tile::DiskActivity => "What is read from and written to the drives.",
+        Tile::Processes => "Every running process.",
+        Tile::Temperature => "The hottest sensor over time, and all of them now.",
+        Tile::Battery => "How full the battery is.",
     }
 }
 
@@ -252,28 +221,14 @@ fn traffic_of(tile: Tile) -> Option<Traffic> {
     }
 }
 
-fn panel(colors: Colors) -> Div {
-    div()
-        .min_w_0()
-        .min_h_0()
-        .flex()
-        .flex_col()
-        .gap_4()
-        .p_6()
-        .overflow_hidden()
-        .rounded(TILE_RADIUS)
-        .bg(colors.surface)
+fn part() -> Div {
+    div().min_w_0().flex().flex_col().gap_3().px_4().py_3()
 }
 
-fn heading(text: &'static str) -> Div {
-    div().font_weight(FontWeight::SEMIBOLD).child(text)
-}
-
-fn statistics_row(statistics: Vec<Reading>, colors: Colors) -> Div {
-    let entries = statistics.into_iter().map(|(name, text)| {
-        let text = div().font_weight(FontWeight::SEMIBOLD).child(text);
-        div().flex().flex_col().child(secondary(name, colors)).child(text)
-    });
+fn readings_row(readings: Vec<Reading>, colors: Colors) -> Div {
+    let entries = readings
+        .into_iter()
+        .map(|(name, text)| div().flex().flex_col().child(secondary(name, colors)).child(title(text)));
     div().flex().flex_none().flex_wrap().gap_x_8().gap_y_2().children(entries)
 }
 
@@ -284,12 +239,8 @@ fn sensor_list(snapshot: &Snapshot, colors: Colors) -> Div {
             .items_center()
             .gap_3()
             .child(div().flex_1().min_w_0().truncate().child(printable(&reading.sensor)))
-            .child(div().w(px(120.0)).child(meter(reading.celsius / 100.0, px(6.0), colors)))
-            .child(div().w(px(56.0)).flex().justify_end().child(format_celsius(reading.celsius)))
+            .child(meter(reading.celsius / 100.0, colors.accent, colors).w(px(120.0)))
+            .child(right_text(format_celsius(reading.celsius)).w(px(56.0)))
     });
-    div().flex().flex_col().gap_1().children(rows)
-}
-
-fn format_celsius(celsius: f64) -> String {
-    format!("{celsius:.0} °C")
+    div().flex().flex_none().flex_col().gap_1().children(rows)
 }

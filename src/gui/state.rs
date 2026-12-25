@@ -12,7 +12,6 @@ use crate::snapshot::{Filesystem, Process, Snapshot};
 mod tests;
 
 pub const COLLECTION_INTERVAL: Duration = Duration::from_secs(1);
-const MIN_HEAT_SECONDS: f64 = 2.0;
 /// Share of the visible time that one step back or forth moves.
 const PAN_STEP: f64 = 0.25;
 /// The same for the time cursor.
@@ -35,15 +34,6 @@ impl TimeRange {
             Self::FiveMinutes => 300.0,
             Self::FifteenMinutes => 900.0,
             Self::OneHour => SPAN_SECONDS,
-        }
-    }
-
-    pub fn shortcut(self) -> &'static str {
-        match self {
-            Self::OneMinute => "1",
-            Self::FiveMinutes => "2",
-            Self::FifteenMinutes => "3",
-            Self::OneHour => "4",
         }
     }
 
@@ -316,28 +306,6 @@ impl Dashboard {
             (None, Traffic::Disk) => Some(rates.disk),
             (None, Traffic::Network) => Some(rates.network),
         }
-    }
-
-    /// Average usage per core and stretch of time, the oldest first. Empty where nothing was
-    /// measured.
-    pub fn core_heat(&self, max_columns: usize) -> Vec<Vec<Option<f64>>> {
-        // Narrower columns would sometimes fall between two samples.
-        let columns = max_columns.min((self.range.seconds() / MIN_HEAT_SECONDS) as usize);
-        let cores = self.described_sample().map_or(0, |sample| sample.core_ratios.len());
-        let mut sums = vec![vec![(0.0, 0_u32); columns]; cores];
-        let visible = self.visible();
-        for sample in self.history.within(visible) {
-            let across = (sample.unix_seconds - visible.start) / visible.seconds();
-            let column = ((across * columns as f64) as usize).min(columns.saturating_sub(1));
-            for (row, ratio) in sums.iter_mut().zip(&sample.core_ratios) {
-                if let Some((sum, count)) = row.get_mut(column) {
-                    *sum += ratio;
-                    *count += 1;
-                }
-            }
-        }
-        let average = |(sum, count): (f64, u32)| (count > 0).then(|| sum / f64::from(count));
-        sums.into_iter().map(|row| row.into_iter().map(average).collect()).collect()
     }
 
     pub fn statistics(&self, value: impl Fn(&Sample) -> Option<f64>) -> Option<Statistics> {

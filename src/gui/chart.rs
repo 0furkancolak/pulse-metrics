@@ -3,37 +3,23 @@ use gpui::{
     Pixels, Point as Position, Styled, Window, canvas, fill, point, px, size,
 };
 
-use super::curve;
 use super::history::{Period, Point};
 
-const LINE_WIDTH: Pixels = px(2.0);
+const LINE_WIDTH: Pixels = px(1.5);
 const HAIRLINE: Pixels = px(1.0);
-const MARKER_SIZE: Pixels = px(8.0);
-const MIN_BAR_WIDTH: Pixels = px(1.0);
-/// Share of its slot that a bar fills.
-const BAR_FILL: f32 = 0.7;
-const WASH_OPACITY: f32 = 0.16;
-/// Points closer than this are joined by straight lines, a curve would look the same.
-const SMOOTH_FROM: Pixels = px(3.0);
+const MARKER_SIZE: Pixels = px(7.0);
+const AREA_OPACITY: f32 = 0.08;
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Direction {
-    Up,
-    /// Below a baseline in the middle, which the upward series of the chart share.
-    Down,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub enum Mark {
-    /// A line with a faint area between it and the baseline.
-    Area,
-    Bars,
+pub enum Area {
+    /// Tints what lies below the line. Only readable for one line of a chart.
+    Tinted,
+    Empty,
 }
 
 pub struct Series {
     pub color: Hsla,
-    pub direction: Direction,
-    pub mark: Mark,
+    pub area: Area,
     pub lines: Vec<Vec<Point>>,
 }
 
@@ -73,15 +59,11 @@ impl Chart {
         }
         for series in &self.series {
             for line in &series.lines {
-                let positions: Vec<_> =
-                    line.iter().map(|point| self.position(*point, series.direction, bounds)).collect();
-                match series.mark {
-                    Mark::Area => {
-                        paint_wash(&positions, self.baseline(bounds), series.color, window);
-                        paint_line(&positions, series.color, window);
-                    }
-                    Mark::Bars => paint_bars(&positions, self.baseline(bounds), series.color, window),
+                let positions: Vec<_> = line.iter().map(|point| self.position(*point, bounds)).collect();
+                if series.area == Area::Tinted {
+                    paint_area(&positions, bounds.bottom(), series.color, window);
                 }
+                paint_line(&positions, series.color, window);
             }
         }
         if let Some((moment, color)) = self.marker {
@@ -90,85 +72,48 @@ impl Chart {
     }
 
     fn paint_marker(&self, moment: f64, color: Hsla, bounds: Bounds<Pixels>, window: &mut Window) {
-        let left = self.position(Point { unix_seconds: moment, value: 0.0 }, Direction::Up, bounds).x;
+        let left = self.position(Point { unix_seconds: moment, value: 0.0 }, bounds).x;
         let line = Bounds::new(point(left, bounds.top()), size(HAIRLINE, bounds.size.height));
         window.paint_quad(fill(line, color.opacity(0.6)));
-        for series in self.series.iter().filter(|series| series.mark == Mark::Area) {
+        for series in &self.series {
             if let Some(value) = series.at(moment) {
-                let center = self.position(value, series.direction, bounds);
+                let center = self.position(value, bounds);
                 let dot = Bounds::centered_at(center, size(MARKER_SIZE, MARKER_SIZE));
-                window.paint_quad(fill(dot, color).corner_radii(MARKER_SIZE / 2.0));
+                window.paint_quad(fill(dot, series.color).corner_radii(MARKER_SIZE / 2.0));
             }
         }
     }
 
-    fn is_mirrored(&self) -> bool {
-        self.series.iter().any(|series| series.direction == Direction::Down)
-    }
-
-    fn baseline(&self, bounds: Bounds<Pixels>) -> Pixels {
-        if self.is_mirrored() { bounds.center().y } else { bounds.bottom() }
-    }
-
-    fn position(&self, data: Point, direction: Direction, bounds: Bounds<Pixels>) -> Position<Pixels> {
+    fn position(&self, data: Point, bounds: Bounds<Pixels>) -> Position<Pixels> {
         let across = (data.unix_seconds - self.period.start) / self.period.seconds();
         let share = (data.value / self.limit).clamp(0.0, 1.0) as f32;
-        let baseline = self.baseline(bounds);
         // Half a line stays inside, otherwise the highest and lowest values would be cut off.
-        let height = baseline - bounds.top() - LINE_WIDTH / 2.0;
-        let top = match direction {
-            Direction::Up => baseline - LINE_WIDTH / 2.0 - (height - LINE_WIDTH / 2.0) * share,
-            Direction::Down => baseline + LINE_WIDTH / 2.0 + (height - LINE_WIDTH / 2.0) * share,
-        };
+        let height = bounds.size.height - LINE_WIDTH;
+        let top = bounds.bottom() - LINE_WIDTH / 2.0 - height * share;
         point(bounds.left() + bounds.size.width * across as f32, top)
     }
 }
 
 fn paint_line(positions: &[Position<Pixels>], color: Hsla, window: &mut Window) {
-    let [first, ..] = positions else { return };
+    let [first, rest @ ..] = positions else { return };
     let mut path = PathBuilder::stroke(LINE_WIDTH);
     path.move_to(*first);
-    connect(&mut path, positions);
+    rest.iter().for_each(|position| path.line_to(*position));
     paint(path, color, window);
 }
 
-fn paint_wash(positions: &[Position<Pixels>], baseline: Pixels, color: Hsla, window: &mut Window) {
+fn paint_area(positions: &[Position<Pixels>], bottom: Pixels, color: Hsla, window: &mut Window) {
     let [first, .., last] = positions else { return };
     let mut path = PathBuilder::fill();
-    path.move_to(point(first.x, baseline));
-    path.line_to(*first);
-    connect(&mut path, positions);
-    path.line_to(point(last.x, baseline));
+    path.move_to(point(first.x, bottom));
+    positions.iter().for_each(|position| path.line_to(*position));
+    path.line_to(point(last.x, bottom));
     path.close();
-    paint(path, color.opacity(WASH_OPACITY), window);
-}
-
-fn paint_bars(positions: &[Position<Pixels>], baseline: Pixels, color: Hsla, window: &mut Window) {
-    let [first, .., last] = positions else { return };
-    let slot = (last.x - first.x) / (positions.len() - 1) as f32;
-    let width = (slot * BAR_FILL).max(MIN_BAR_WIDTH);
-    for end in positions {
-        let (top, bottom) = (end.y.min(baseline), end.y.max(baseline));
-        let bar = Bounds::new(point(end.x - width / 2.0, top), size(width, bottom - top));
-        window.paint_quad(fill(bar, color).corner_radii((width / 2.0).min(px(2.0))));
-    }
-}
-
-/// Continues a path that is already at the first position.
-fn connect(path: &mut PathBuilder, positions: &[Position<Pixels>]) {
-    let [first, rest @ .., last] = positions else { return };
-    let average_distance = (last.x - first.x) / (rest.len() + 1) as f32;
-    if average_distance < SMOOTH_FROM {
-        positions[1..].iter().for_each(|position| path.line_to(*position));
-        return;
-    }
-    for (position, controls) in positions[1..].iter().zip(curve::smooth(positions)) {
-        path.cubic_bezier_to(*position, controls.first, controls.second);
-    }
+    paint(path, color.opacity(AREA_OPACITY), window);
 }
 
 /// A path without any area, such as a single point, cannot be built and has nothing to show.
-pub fn paint(path: PathBuilder, color: Hsla, window: &mut Window) {
+fn paint(path: PathBuilder, color: Hsla, window: &mut Window) {
     if let Ok(path) = path.build() {
         window.paint_path(path, color);
     }

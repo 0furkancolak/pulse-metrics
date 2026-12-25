@@ -151,14 +151,6 @@ fn traffic_can_be_narrowed_down_to_one_device() {
 }
 
 #[test]
-fn core_heat_leaves_unmeasured_time_empty() {
-    let dashboard = dashboard(29);
-    let heat = dashboard.core_heat(6);
-    assert_eq!(heat[1], [None, None, None, Some(0.5), Some(0.5), Some(0.5)]);
-    assert!(dashboard.core_heat(0).iter().all(Vec::is_empty));
-}
-
-#[test]
 fn statistics_cover_the_visible_time() {
     let dashboard = dashboard(10);
     let statistics = dashboard.statistics(|sample| Some(sample.cpu_ratio)).unwrap();

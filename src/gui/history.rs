@@ -17,7 +17,7 @@ const MAX_GAP_SECONDS: f64 = COLLECTION_INTERVAL.as_secs_f64() * 3.0;
 /// More would not be visible, but would have to be drawn.
 const MAX_POINTS: usize = 300;
 /// Per sample and order. The full list is only kept for the latest moment.
-pub const KEPT_PROCESSES: usize = 8;
+pub const KEPT_PROCESSES: usize = 9;
 
 /// What is remembered of one snapshot.
 #[derive(Debug, Clone, Default, PartialEq)]

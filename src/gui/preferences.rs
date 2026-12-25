@@ -22,7 +22,7 @@ pub struct Preferences {
 
 impl Default for Preferences {
     fn default() -> Self {
-        Self { board: Board::default(), theme: ThemeChoice::Dark, range: TimeRange::OneMinute }
+        Self { board: Board::default(), theme: ThemeChoice::System, range: TimeRange::OneMinute }
     }
 }
 

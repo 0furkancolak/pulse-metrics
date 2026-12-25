@@ -4,15 +4,13 @@ mod archive;
 mod assets;
 mod board;
 mod chart;
-mod curve;
 mod display;
 mod export;
 mod files;
 mod fonts;
 mod forecast;
-mod gauge;
-mod heat;
 mod history;
+mod keys;
 mod level;
 mod preferences;
 mod processes;
@@ -21,124 +19,100 @@ mod state;
 mod theme;
 mod view;
 
+use std::fmt::Display;
 use std::io;
 use std::process;
 
 use gpui::{
-    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, Pixels, QuitMode, Size, TitlebarOptions,
-    WindowBounds, WindowOptions, actions, px, size,
+    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, Pixels, Size, TitlebarOptions, WindowBounds,
+    WindowOptions, actions, point, px, size,
 };
 
 use crate::agent;
-use view::{BROWSING, View};
+use keys::{MenuEntry, QUIT_KEYS, Run};
+use view::View;
 
-actions!(
-    pulse_metrics,
-    [
-        Quit,
-        CloseWindow,
-        FocusNext,
-        FocusPrevious,
-        ShowOneMinute,
-        ShowFiveMinutes,
-        ShowFifteenMinutes,
-        ShowOneHour,
-        TogglePause,
-        FollowLive,
-        PanBack,
-        PanForward,
-        CursorBack,
-        CursorForward,
-        GoBack,
-        SearchProcesses,
-        ArrangeTiles,
-        ToggleMini,
-        SaveCsv,
-        SaveJson,
-        OrderByCpu,
-        OrderByMemory,
-        SwitchTheme,
-        ScrollUp,
-        ScrollDown,
-        ScrollPageUp,
-        ScrollPageDown,
-        Retry,
-    ]
-);
+actions!(pulse_metrics, [Quit]);
 
 const APP_NAME: &str = "Pulse Metrics";
 const FAILURE: i32 = 1;
-const WINDOW_SIZE: Size<Pixels> = size(px(1280.0), px(880.0));
+const WINDOW_SIZE: Size<Pixels> = size(px(1200.0), px(760.0));
 /// Exactly the mini window.
 const MIN_WINDOW_SIZE: Size<Pixels> = size(px(260.0), px(120.0));
 
+/// Returns when the window is closed.
 pub fn run() -> io::Result<()> {
-    display::ensure_available()?;
-    let application = gpui_platform::application().with_assets(assets::Assets);
-    application.with_quit_mode(QuitMode::LastWindowClosed).run(|cx: &mut App| {
-        bind_keys(cx);
-        cx.on_action(|_: &Quit, cx| cx.quit());
-        cx.set_menus([Menu::new(APP_NAME).items([MenuItem::action("Quit Pulse Metrics", Quit)])]);
+    if !display::is_available() {
+        return Err(io::Error::other("cannot open a window: neither WAYLAND_DISPLAY nor DISPLAY is set"));
+    }
+    display::application().with_assets(assets::Assets).run(|cx: &mut App| {
+        quit_with_the_window(cx);
+        bind_shortcuts(cx);
+        set_menus(cx);
         open_window(cx);
-        cx.activate(true);
     });
     Ok(())
 }
 
-fn bind_keys(cx: &mut App) {
-    let browsing = Some(BROWSING);
-    cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("ctrl-q", Quit, None),
-        KeyBinding::new("cmd-w", CloseWindow, None),
-        KeyBinding::new("ctrl-w", CloseWindow, None),
-        KeyBinding::new("cmd-f", SearchProcesses, None),
-        KeyBinding::new("ctrl-f", SearchProcesses, None),
-        KeyBinding::new("tab", FocusNext, None),
-        KeyBinding::new("shift-tab", FocusPrevious, None),
-        KeyBinding::new("escape", GoBack, None),
-        KeyBinding::new("up", ScrollUp, None),
-        KeyBinding::new("down", ScrollDown, None),
-        KeyBinding::new("pageup", ScrollPageUp, None),
-        KeyBinding::new("pagedown", ScrollPageDown, None),
-        KeyBinding::new("1", ShowOneMinute, browsing),
-        KeyBinding::new("2", ShowFiveMinutes, browsing),
-        KeyBinding::new("3", ShowFifteenMinutes, browsing),
-        KeyBinding::new("4", ShowOneHour, browsing),
-        KeyBinding::new("space", TogglePause, browsing),
-        KeyBinding::new("end", FollowLive, browsing),
-        KeyBinding::new("left", PanBack, browsing),
-        KeyBinding::new("right", PanForward, browsing),
-        KeyBinding::new("shift-left", CursorBack, browsing),
-        KeyBinding::new("shift-right", CursorForward, browsing),
-        KeyBinding::new("/", SearchProcesses, browsing),
-        KeyBinding::new("l", ArrangeTiles, browsing),
-        KeyBinding::new("n", ToggleMini, browsing),
-        KeyBinding::new("s", SaveCsv, browsing),
-        KeyBinding::new("j", SaveJson, browsing),
-        KeyBinding::new("c", OrderByCpu, browsing),
-        KeyBinding::new("m", OrderByMemory, browsing),
-        KeyBinding::new("t", SwitchTheme, browsing),
-        KeyBinding::new("r", Retry, browsing),
-    ]);
-}
-
-fn open_window(cx: &mut App) {
-    let bounds = Bounds::centered(None, WINDOW_SIZE, cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        window_min_size: Some(MIN_WINDOW_SIZE),
-        titlebar: Some(TitlebarOptions { title: Some(APP_NAME.into()), ..Default::default() }),
-        app_id: Some(env!("CARGO_PKG_NAME").to_owned()),
-        ..Default::default()
-    };
-    let opening = cx.open_window(options, |window, cx| cx.new(|cx| View::new(window, cx)));
-    cx.spawn(async move |_| {
-        if let Err(error) = opening.await {
-            agent::log(&format!("error: cannot open a window: {error:#}"));
-            // On macOS the event loop never returns to `run`, so it cannot report this.
-            process::exit(FAILURE);
+fn quit_with_the_window(cx: &mut App) {
+    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_window_closed(|cx, _| {
+        if cx.windows().is_empty() {
+            cx.quit();
         }
     })
     .detach();
+}
+
+fn bind_shortcuts(cx: &mut App) {
+    cx.bind_keys(QUIT_KEYS.map(|keys| KeyBinding::new(keys, Quit, None)));
+    cx.bind_keys(keys::shortcuts().map(|(keys, command)| KeyBinding::new(keys, Run(command), None)));
+}
+
+/// The menu bar of macOS.
+fn set_menus(cx: &mut App) {
+    let item = |entry: MenuEntry| MenuItem::action(entry.label, Run(entry.command));
+    let view = keys::view_entries().into_iter().chain(keys::window_entries());
+    cx.set_menus([
+        Menu::new(APP_NAME).items([MenuItem::action("Quit Pulse Metrics", Quit)]),
+        Menu::new("File").items(keys::save_entries().map(item)),
+        Menu::new("View").items(view.map(item)),
+    ]);
+}
+
+fn open_window(cx: &App) {
+    let connected = display::connect(cx);
+    cx.spawn(async move |cx| {
+        if let Err(error) = connected.await {
+            fail(&error);
+        }
+        let options = cx.update(|cx| window_options(cx));
+        let window = cx.open_window(options, |window, cx| cx.new(|cx| View::new(window, cx)));
+        if let Err(error) = window.await {
+            fail(&error);
+        }
+        cx.update(|cx| cx.activate(true));
+    })
+    .detach();
+}
+
+/// On macOS the event loop never returns to `run`, so it cannot report this.
+fn fail(error: &impl Display) -> ! {
+    agent::log(&format!("error: cannot open a window: {error:#}"));
+    process::exit(FAILURE)
+}
+
+fn window_options(cx: &App) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, WINDOW_SIZE, cx))),
+        window_min_size: Some(MIN_WINDOW_SIZE),
+        // On macOS the toolbar takes the place of the title bar.
+        titlebar: Some(TitlebarOptions {
+            title: Some(APP_NAME.into()),
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: Some(point(px(13.0), px(13.0))),
+        }),
+        app_id: Some(env!("CARGO_PKG_NAME").to_owned()),
+        ..Default::default()
+    }
 }

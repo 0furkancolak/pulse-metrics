@@ -1,16 +1,16 @@
 //! Choosing which tiles there are, and where.
 
 use gpui::{
-    AppContext, Context, Div, InteractiveElement, IntoElement, ParentElement, Render, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div,
 };
 
-use super::View;
-use super::tiles::TILE_RADIUS;
-use super::widgets::{SECTION_TEXT, chip, icon_button_with_id, secondary};
+use super::widgets::{Tip, icon_button, popover, primary_button, secondary};
+use super::{View, on_click};
 use crate::gui::assets::Icon;
 use crate::gui::board::Tile;
 use crate::gui::fonts::interface_font;
+use crate::gui::keys::Command;
 use crate::gui::theme::Colors;
 
 /// What follows the pointer while a tile is dragged.
@@ -23,12 +23,10 @@ struct DraggedTile {
 
 impl Render for DraggedTile {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .px_4()
+        popover(self.colors)
+            .px_3()
             .py_2()
-            .rounded(px(12.0))
-            .bg(self.colors.accent)
-            .text_color(self.colors.on_accent)
+            .text_color(self.colors.text)
             .font_family(self.font.clone())
             .child(self.tile.title())
     }
@@ -37,21 +35,35 @@ impl Render for DraggedTile {
 impl View {
     pub fn hidden_tiles(&self, colors: Colors, cx: &mut Context<Self>) -> Div {
         let show = |tile: Tile| {
-            chip(("show", tile as usize), format!("+ {}", tile.title()), true, colors).on_click(cx.listener(
+            let tip = Tip::new(format!("Show {}", tile.title()));
+            let id = ("show", tile as usize);
+            icon_button(id, Icon::Show, Some(tile.title()), tip, colors).on_click(cx.listener(
                 move |view, _, _, cx| {
                     view.board.show(tile);
                     view.save_preferences(cx);
                 },
             ))
         };
-        let hidden = self.board.hidden().iter().map(|tile| show(*tile));
+        let hidden: Vec<_> = self.board.hidden().iter().map(|tile| show(*tile)).collect();
+        let explanation = if hidden.is_empty() {
+            "Drag a panel to its place or use its arrows. A hidden panel waits here."
+        } else {
+            "Drag a panel to its place or use its arrows. Hidden:"
+        };
+        let done = primary_button("Done", Tip::new("Finish arranging").with_shortcut("L"), colors);
+        let done = done.on_click(on_click(Command::ToggleArranging, cx));
         div()
             .flex()
-            .flex_wrap()
+            .flex_none()
             .items_center()
             .gap_2()
-            .child(secondary("Drag tiles or use their arrows. Hidden ones wait here.", colors))
-            .children(hidden)
+            .px_3()
+            .py_1()
+            .border_b_1()
+            .border_color(colors.border)
+            .child(secondary(explanation, colors))
+            .child(div().flex().flex_1().flex_wrap().children(hidden))
+            .child(done)
     }
 
     pub fn movable(
@@ -62,7 +74,8 @@ impl View {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let button = |id, icon, label, change: fn(&mut View, Tile)| {
-            icon_button_with_id((id, tile as usize), icon, label, None, colors).on_click(cx.listener(
+            let tip = Tip::new(label);
+            icon_button((id, tile as usize), icon, None, tip, colors).on_click(cx.listener(
                 move |view, _, _, cx| {
                     change(view, tile);
                     view.save_preferences(cx);
@@ -70,16 +83,12 @@ impl View {
             ))
         };
         let controls = div()
-            .absolute()
-            .inset_0()
-            .rounded(TILE_RADIUS)
+            .size_full()
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
-            .gap_1()
-            .bg(colors.surface.opacity(0.94))
-            .child(div().text_size(SECTION_TEXT).child(tile.title()))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(tile.title()))
             .child(
                 div()
                     .flex()
@@ -92,7 +101,6 @@ impl View {
                     })),
             );
         frame
-            .border_color(colors.border)
             .cursor_grab()
             .on_drag(tile, move |tile, _, _, cx| {
                 let (tile, font) = (*tile, interface_font(cx));
