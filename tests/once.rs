@@ -62,13 +62,14 @@ fn json_output_can_be_parsed() {
 #[test]
 fn process_arguments_are_never_shown() {
     let secret = "3141.5926535";
-    let mut child = Command::new("sleep").arg(secret).spawn().unwrap();
+    // Busy, because an idle process is not among the heaviest of a computer that runs hundreds.
+    let mut child = Command::new("yes").arg(secret).stdout(Stdio::null()).spawn().unwrap();
     let outputs = [run(&["once", "--top", "100"]), run(&["once", "--top", "100", "--json"])];
     child.kill().unwrap();
     child.wait().unwrap();
     for output in outputs {
         let text = String::from_utf8(output.stdout).unwrap();
-        assert!(text.contains("sleep"), "{text}");
+        assert!(text.contains("yes"), "{text}");
         assert!(!text.contains(secret));
     }
 }
