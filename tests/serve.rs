@@ -14,7 +14,6 @@ fn page_is_a_valid_exposition_with_every_measurement() {
     let page = RunningAgent::start().scrape();
     for name in [
         "host_cpu_usage_ratio{",
-        "host_load1 ",
         "host_uptime_seconds ",
         "host_memory_total_bytes ",
         "host_network_receive_bytes_total{",
@@ -22,6 +21,8 @@ fn page_is_a_valid_exposition_with_every_measurement() {
     ] {
         sample_value(&page, name);
     }
+    // Windows does not measure a load average, and a made up 0 would be wrong.
+    assert_eq!(page.contains("\nhost_load1 "), !cfg!(windows));
     assert_valid_exposition(&page);
 }
 
