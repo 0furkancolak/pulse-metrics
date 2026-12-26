@@ -42,7 +42,7 @@ Installers are on [the page of the latest release](https://github.com/0furkancol
 
 The packages can also be downloaded by hand from the [Releases](https://github.com/0furkancolak/pulse-metrics/releases) page. All of them contain the window.
 
-- **macOS (Apple Silicon and Intel, 13 or later):** move `pulse-metrics.app` to `Applications` and double-click it. For the command line, copy the `pulse-metrics` file from the same package to a folder on your `PATH`. The package is signed and approved by Apple.
+- **macOS (Apple Silicon and Intel, 13 or later):** move `Pulse Metrics.app` to `Applications` and double-click it. For the command line, copy the `pulse-metrics` file from the same package to a folder on your `PATH`. The package is signed and approved by Apple.
 - **Linux (x86_64, glibc 2.35 or later):** the program needs `libxcb`, `libxcb-xkb` and `libxkbcommon-x11` (`libxcb-xkb1` and `libxkbcommon-x11-0` on Ubuntu), and the window needs a Vulkan driver. To add it to the application menu, with `~/.local/bin` on your `PATH`:
 
   ```console

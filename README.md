@@ -42,7 +42,7 @@ Kurulum dosyaları [son sürümün sayfasında](https://github.com/0furkancolak/
 
 Paketler [Releases](https://github.com/0furkancolak/pulse-metrics/releases) sayfasından elle de indirilebilir. Pencere bütün paketlerde vardır.
 
-- **macOS (Apple Silicon ve Intel, 13 veya üstü):** `.zip` içindeki `pulse-metrics.app`, `Applications` klasörüne taşınıp çift tıklanarak açılabilir. Komut satırı için aynı paketteki `pulse-metrics` dosyası `PATH` üzerindeki bir klasöre kopyalanabilir. Paket imzalı ve Apple onaylıdır.
+- **macOS (Apple Silicon ve Intel, 13 veya üstü):** `.zip` içindeki `Pulse Metrics.app`, `Applications` klasörüne taşınıp çift tıklanarak açılabilir. Komut satırı için aynı paketteki `pulse-metrics` dosyası `PATH` üzerindeki bir klasöre kopyalanabilir. Paket imzalı ve Apple onaylıdır.
 - **Linux (x86_64, glibc 2.35 veya üstü):** Paketteki program `libxcb`, `libxcb-xkb` ve `libxkbcommon-x11` kitaplıklarını ister (Ubuntu'da `libxcb-xkb1` ve `libxkbcommon-x11-0`), pencere ayrıca bir Vulkan sürücüsü ister. Uygulama menüsüne şöyle eklenebilir:
 
   ```console
