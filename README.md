@@ -38,6 +38,8 @@ scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install pulse-metrics
 ```
 
+Kurulum dosyaları [son sürümün sayfasında](https://github.com/0furkancolak/pulse-metrics/releases/latest): Mac için `.dmg`, Windows için `-setup.exe`, Debian ve Ubuntu için `.deb`. Windows dosyası imzasız olduğu için ilk açılışta uyarı çıkar.
+
 Paketler [Releases](https://github.com/0furkancolak/pulse-metrics/releases) sayfasından elle de indirilebilir. Pencere bütün paketlerde vardır.
 
 - **macOS (Apple Silicon ve Intel, 13 veya üstü):** `.zip` içindeki `pulse-metrics.app`, `Applications` klasörüne taşınıp çift tıklanarak açılabilir. Komut satırı için aynı paketteki `pulse-metrics` dosyası `PATH` üzerindeki bir klasöre kopyalanabilir. Paket imzalı ve Apple onaylıdır.
@@ -298,4 +300,4 @@ Logo değişirse `node packaging/make-icon.js` PNG dosyalarını ve macOS simges
 
 ## Lisans
 
-[MIT](LICENSE). Kullanılan paketlerin ve simgelerin lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır.
+[Apache-2.0](LICENSE). Kullanılan paketlerin ve simgelerin lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır.

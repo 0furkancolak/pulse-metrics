@@ -2,8 +2,10 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## 0.1.1
+## 0.2.0
 
+- The licence is Apache-2.0 instead of MIT
+- A disk image (`.dmg`) for Mac, setup program for Windows and a `.deb` package for Debian and Ubuntu
 - The macOS package also runs on Macs with an Intel processor.
 - A package for Windows (x86_64), with the window.
 - Installation with Homebrew and Scoop.

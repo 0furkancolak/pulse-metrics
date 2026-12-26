@@ -38,6 +38,8 @@ scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install pulse-metrics
 ```
 
+Installers are on [the page of the latest release](https://github.com/0furkancolak/pulse-metrics/releases/latest): `.dmg` for Mac, `-setup.exe` for Windows, `.deb` for Debian and Ubuntu. The Windows file is not signed, so Windows warns when it is opened.
+
 The packages can also be downloaded by hand from the [Releases](https://github.com/0furkancolak/pulse-metrics/releases) page. All of them contain the window.
 
 - **macOS (Apple Silicon and Intel, 13 or later):** move `pulse-metrics.app` to `Applications` and double-click it. For the command line, copy the `pulse-metrics` file from the same package to a folder on your `PATH`. The package is signed and approved by Apple.
@@ -100,4 +102,4 @@ The [Turkish README](README.md) lists every metric, every key of the window and 
 
 ## License
 
-[MIT](LICENSE). The licences of the packages and icons it uses are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). Please report security problems as described in [SECURITY.md](SECURITY.md).
+[Apache-2.0](LICENSE). The licences of the packages and icons it uses are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). Please report security problems as described in [SECURITY.md](SECURITY.md).

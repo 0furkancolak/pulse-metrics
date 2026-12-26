@@ -5,7 +5,7 @@
     <key>CFBundleIdentifier</key>
     <string>io.github.0furkancolak.pulse-metrics</string>
     <key>CFBundleName</key>
-    <string>pulse-metrics</string>
+    <string>Pulse Metrics</string>
     <key>CFBundleExecutable</key>
     <string>pulse-metrics</string>
     <key>CFBundleIconFile</key>
