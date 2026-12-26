@@ -6,7 +6,7 @@ use serde_json::Value;
 fn agent() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_pulse-metrics"));
     // Limits of whoever runs the tests would change the exit status.
-    command.env("XDG_CONFIG_HOME", "/nonexistent");
+    command.env("XDG_CONFIG_HOME", if cfg!(windows) { r"C:\nonexistent" } else { "/nonexistent" });
     command
 }
 
@@ -19,7 +19,9 @@ fn once_prints_a_summary_and_exits() {
     let output = run(&["once"]);
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).unwrap();
-    for heading in ["CPU ", "Load ", "Uptime ", "Memory ", "Swap ", "Disks", "Network ", "Agent "] {
+    // Windows has no load average.
+    assert_eq!(text.contains("\nLoad "), !cfg!(windows), "{text}");
+    for heading in ["CPU ", "Uptime ", "Memory ", "Swap ", "Disks", "Network ", "Agent "] {
         assert!(text.lines().any(|line| line.starts_with(heading)), "missing {heading:?} in:\n{text}");
     }
 }
@@ -58,18 +60,34 @@ fn json_output_can_be_parsed() {
     assert!((1..=3).contains(&by_memory.len()));
 }
 
+/// A program that keeps a core busy, and its name.
+#[cfg(unix)]
+fn busy_command(argument: &str) -> (Command, &'static str) {
+    let mut command = Command::new("yes");
+    command.arg(argument).stdout(Stdio::null());
+    (command, "yes")
+}
+
+#[cfg(windows)]
+fn busy_command(argument: &str) -> (Command, &'static str) {
+    let mut command = Command::new("cmd");
+    command.args(["/D", "/C", "for /L %i in (0,0,1) do @rem"]).arg(argument);
+    (command, "cmd.exe")
+}
+
 /// Command lines can contain passwords.
 #[test]
 fn process_arguments_are_never_shown() {
     let secret = "3141.5926535";
     // Busy, because an idle process is not among the heaviest of a computer that runs hundreds.
-    let mut child = Command::new("yes").arg(secret).stdout(Stdio::null()).spawn().unwrap();
+    let (mut command, name) = busy_command(secret);
+    let mut child = command.spawn().unwrap();
     let outputs = [run(&["once", "--top", "100"]), run(&["once", "--top", "100", "--json"])];
     child.kill().unwrap();
     child.wait().unwrap();
     for output in outputs {
         let text = String::from_utf8(output.stdout).unwrap();
-        assert!(text.contains("yes"), "{text}");
+        assert!(text.contains(name), "{text}");
         assert!(!text.contains(secret));
     }
 }

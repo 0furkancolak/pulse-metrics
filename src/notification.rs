@@ -7,7 +7,13 @@ use std::process::{Command, Stdio};
 use std::thread;
 
 const TITLE: &str = "Pulse Metrics";
-const TOOL: &str = if cfg!(target_os = "macos") { "osascript" } else { "notify-send" };
+const TOOL: &str = if cfg!(target_os = "macos") {
+    "osascript"
+} else if cfg!(windows) {
+    "powershell.exe"
+} else {
+    "notify-send"
+};
 
 /// Says in advance why notifications cannot work, while there is still a place to say it.
 pub fn check_available() -> io::Result<()> {
@@ -36,7 +42,24 @@ fn command(message: &str) -> Command {
     command
 }
 
-#[cfg(not(target_os = "macos"))]
+/// The script reads the message from its environment, so the message cannot run anything. Windows
+/// shows notifications only for registered programs, and PowerShell is one of them.
+#[cfg(windows)]
+fn command(message: &str) -> Command {
+    use std::os::windows::process::CommandExt;
+
+    /// Without this a console window would flash.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const SCRIPT: &str = include_str!("notification/toast.ps1");
+
+    let mut command = Command::new(TOOL);
+    command.args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT]);
+    command.env("PULSE_METRICS_TITLE", TITLE).env("PULSE_METRICS_MESSAGE", message);
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
 fn command(message: &str) -> Command {
     let mut command = Command::new(TOOL);
     command.args(["--app-name", TITLE, "--", TITLE, message]);

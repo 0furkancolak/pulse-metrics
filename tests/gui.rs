@@ -1,7 +1,9 @@
-//! macOS always has a display to open the window on, so there is no failure to provoke.
+//! macOS and Windows always have a display to open the window on, so there is no failure to provoke.
 #![cfg(any(not(feature = "gui"), target_os = "linux"))]
 
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -27,6 +29,7 @@ fn failure_message(command: &mut Command) -> String {
 
 /// The folders of a macOS app with the program inside. A link instead of a copy, because Linux
 /// refuses to start a file that is still open for writing in another test.
+#[cfg(unix)]
 fn app_bundle(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name).join("Pulse.app/Contents/MacOS");
     fs::create_dir_all(&folder).unwrap();
@@ -38,7 +41,9 @@ fn app_bundle(name: &str) -> PathBuf {
 
 #[test]
 fn the_reason_for_a_missing_window_is_reported() {
-    assert!(failure_message(Command::new(PROGRAM).arg("gui")).contains(WHY_NO_WINDOW));
+    for argument in ["gui", "--gui"] {
+        assert!(failure_message(Command::new(PROGRAM).arg(argument)).contains(WHY_NO_WINDOW));
+    }
 }
 
 /// A display server that is named but not there once ended the program with a panic.
@@ -59,6 +64,7 @@ fn an_unreachable_display_is_an_error() {
     assert!(message.contains("cannot open a window"), "{message}");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_double_click_on_the_app_opens_the_window() {
     let program = app_bundle("double-click");
@@ -72,6 +78,7 @@ fn a_double_click_on_the_app_opens_the_window() {
     assert!(message.contains(WHY_NO_WINDOW), "{message}");
 }
 
+#[cfg(unix)]
 #[test]
 fn the_program_inside_the_app_still_takes_commands() {
     let output = Command::new(app_bundle("commands")).arg("--version").output().unwrap();

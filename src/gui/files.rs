@@ -11,7 +11,8 @@ fn private(options: &mut OpenOptions) -> &mut OpenOptions {
     options.mode(0o600)
 }
 
-#[cfg(not(unix))]
+/// On Windows a file inherits the access rules of its folder, and a profile is closed to other users.
+#[cfg(windows)]
 fn private(options: &mut OpenOptions) -> &mut OpenOptions {
     options
 }

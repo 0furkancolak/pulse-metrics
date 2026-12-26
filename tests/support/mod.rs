@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 
 const EXIT_LIMIT: Duration = Duration::from_secs(10);
 const READ_LIMIT: Duration = Duration::from_secs(30);
+#[cfg(windows)]
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 
 pub fn agent_command() -> Command {
     Command::new(env!("CARGO_BIN_EXE_pulse-metrics"))
@@ -20,11 +22,12 @@ pub struct RunningAgent {
 
 impl RunningAgent {
     pub fn start() -> Self {
-        let mut child = agent_command()
-            .args(["serve", "--listen", "127.0.0.1:0", "--interval", "1"])
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
+        let mut command = agent_command();
+        command.args(["serve", "--listen", "127.0.0.1:0", "--interval", "1"]).stderr(Stdio::piped());
+        // Ctrl+Break is sent to a process group, which must not contain the tests.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NEW_PROCESS_GROUP);
+        let mut child = command.spawn().unwrap();
         let mut stderr = BufReader::new(child.stderr.take().unwrap());
         let mut line = String::new();
         stderr.read_line(&mut line).unwrap();
@@ -49,6 +52,17 @@ impl RunningAgent {
         stream
     }
 
+    #[cfg(windows)]
+    pub fn press_ctrl_break(&mut self) -> ExitStatus {
+        use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, GenerateConsoleCtrlEvent};
+
+        // SAFETY: the function takes no pointers, and the child leads a process group of its own.
+        let sent = unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, self.child.id()) };
+        assert_ne!(sent, 0);
+        self.wait_for_exit()
+    }
+
+    #[cfg(unix)]
     pub fn signal(&mut self, signal: &str) -> ExitStatus {
         let sent = Command::new("kill").args([signal, &self.child.id().to_string()]).status().unwrap();
         assert!(sent.success());

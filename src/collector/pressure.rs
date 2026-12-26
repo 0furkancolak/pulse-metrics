@@ -2,9 +2,13 @@
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(windows)]
+mod windows;
 
 #[cfg(target_os = "linux")]
 pub use linux::read;
+#[cfg(windows)]
+pub use windows::read;
 
 /// The kernel's own judgement, the one Activity Monitor draws in green, yellow and red.
 #[cfg(target_os = "macos")]
@@ -21,9 +25,4 @@ pub fn read() -> Option<crate::snapshot::MemoryPressure> {
         "4" => Some(MemoryPressure::Critical),
         _ => None,
     }
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-pub fn read() -> Option<crate::snapshot::MemoryPressure> {
-    None
 }

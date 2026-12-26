@@ -4039,7 +4039,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-metrics"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "gpui",
@@ -4047,6 +4047,7 @@ dependencies = [
  "ratatui",
  "serde_json",
  "sysinfo 0.40.5",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

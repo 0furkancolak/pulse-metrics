@@ -16,7 +16,7 @@ pub const USAGE: &str = "\
 Usage:
   pulse-metrics once [OPTIONS]       Print a readable summary and exit
   pulse-metrics serve [OPTIONS]      Collect periodically and serve /metrics
-  pulse-metrics gui                  Open a window with live charts
+  pulse-metrics gui                  Open a window with live charts, --gui does the same
 
 Options for once:
   --top <N>              Also list the N processes using the most CPU and memory, 1 to 100
@@ -30,7 +30,8 @@ Options for serve:
 
 Limits set in the settings file are checked by once, which then exits with status 3.
 Settings file: ~/.config/pulse-metrics/settings.conf, on macOS
-~/Library/Application Support/pulse-metrics/settings.conf
+~/Library/Application Support/pulse-metrics/settings.conf, on Windows
+%APPDATA%\\pulse-metrics\\settings.conf
 
   -h, --help             Show this help
   -V, --version          Show the version
@@ -115,7 +116,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, UsageErr
     match name.as_str() {
         "serve" => parse_serve(args),
         "once" => parse_once(args),
-        "gui" => parse_gui(args),
+        "gui" | "--gui" => parse_gui(args),
         "-h" | "--help" => reject_extra(args, Command::Help),
         "-V" | "--version" => reject_extra(args, Command::Version),
         _ => Err(UsageError::UnknownArgument(name)),

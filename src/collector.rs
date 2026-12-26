@@ -206,7 +206,7 @@ fn percent_to_ratio(percent: f32) -> f64 {
 
 fn describe_disk(disk: &Disk) -> Filesystem {
     Filesystem {
-        device: disk.name().to_string_lossy().into_owned(),
+        device: drives::device_name(disk),
         mountpoint: disk.mount_point().to_string_lossy().into_owned(),
         fstype: disk.file_system().to_string_lossy().into_owned(),
         size_bytes: disk.total_space(),

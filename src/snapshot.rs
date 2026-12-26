@@ -54,6 +54,7 @@ pub enum MemoryPressure {
     /// Programs are slowed down by a lack of memory.
     Warning,
     /// Programs are mostly waiting for memory.
+    #[cfg_attr(windows, expect(dead_code, reason = "Windows does not report this level"))]
     Critical,
 }
 

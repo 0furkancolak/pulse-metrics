@@ -8,6 +8,13 @@ cd "$(dirname "$0")/.."
 name=$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -1)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 target=$(rustc -vV | sed -n 's/^host: //p')
+# One Mac package runs on Apple Silicon and Intel.
+mac_targets=(aarch64-apple-darwin x86_64-apple-darwin)
+exe=""
+case "$target" in
+    *-apple-darwin) target=universal-apple-darwin ;;
+    *-windows-*) exe=.exe ;;
+esac
 folder="$name-$version-$target"
 info_plist=packaging/macos/Info.plist
 features=()
@@ -36,27 +43,48 @@ make_app() {
 # Without this the program would carry the folder names of whoever builds it.
 source_folder=$PWD
 cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+home_folder=$HOME
+if [ -n "$exe" ]; then
+    # The compiler and the program write paths with "\", the shell with "/".
+    source_folder=$(cygpath -w "$source_folder")
+    cargo_home=$(cygpath -w "$cargo_home")
+    home_folder=$(cygpath -w "$home_folder")
+fi
 target_folder="${CARGO_TARGET_DIR:-$source_folder/target}"
 prefix_maps=("$target_folder=/target" "$source_folder=/source" "$cargo_home=/cargo")
 rust_flags=()
 for map in "${prefix_maps[@]}"; do
     rust_flags+=("--remap-path-prefix=$map")
-    export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$map"
-    export CXXFLAGS="${CXXFLAGS:-} -ffile-prefix-map=$map"
+    # The C compiler of Windows does not know this option.
+    if [ -z "$exe" ]; then
+        export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$map"
+        export CXXFLAGS="${CXXFLAGS:-} -ffile-prefix-map=$map"
+    fi
 done
 # Cargo splits this variable at the unit separator, so folder names may contain spaces.
 CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\x1f'; echo "${rust_flags[*]}")
 export CARGO_ENCODED_RUSTFLAGS
 
-cargo build --release --locked ${features[@]+"${features[@]}"}
-binary="$target_folder/release/$name"
-private_paths=("$cargo_home/" "$source_folder/" "$target_folder/")
+if [ "$target" = universal-apple-darwin ]; then
+    programs=()
+    for mac_target in "${mac_targets[@]}"; do
+        cargo build --release --locked --target "$mac_target" ${features[@]+"${features[@]}"}
+        programs+=("$target_folder/$mac_target/release/$name")
+    done
+    mkdir -p "$target_folder/universal"
+    binary="$target_folder/universal/$name"
+    lipo -create "${programs[@]}" -output "$binary"
+else
+    cargo build --release --locked ${features[@]+"${features[@]}"}
+    binary="$target_folder/release/$name$exe"
+fi
+private_paths=("$cargo_home" "$source_folder" "$target_folder")
 # "/root/" names nobody and also appears where two unrelated texts meet in the program.
 if [ "$HOME" != /root ]; then
-    private_paths+=("$HOME/")
+    private_paths+=("$home_folder")
 fi
 for private_path in "${private_paths[@]}"; do
-    if grep -aqF "$private_path" "$binary"; then
+    if grep -aqF -e "$private_path/" -e "$private_path\\" "$binary"; then
         echo "error: $binary contains the path $private_path" >&2
         exit 1
     fi
@@ -79,11 +107,15 @@ if [ "$(uname)" = Darwin ]; then
     archive="$folder.zip"
     rm -f "dist/$archive"
     ditto -c -k --keepParent "dist/$folder" "dist/$archive"
+elif [ -n "$exe" ]; then
+    archive="$folder.zip"
+    rm -f "dist/$archive"
+    (cd dist && 7z a -bso0 "$archive" "$folder")
 else
     cp packaging/linux/*.desktop "dist/$folder/"
     cp assets/logo/logo.svg "dist/$folder/$name.svg"
     archive="$folder.tar.gz"
     tar -C dist --owner=0 --group=0 --numeric-owner -czf "dist/$archive" "$folder"
 fi
-"dist/$folder/$name" --version
+"dist/$folder/$name$exe" --version
 echo "dist/$archive"

@@ -23,7 +23,8 @@ fn collects_real_values() {
     assert!(snapshot.memory.total_bytes > 0);
     assert!(snapshot.memory.available_bytes <= snapshot.memory.total_bytes);
     assert!(!snapshot.networks.is_empty());
-    assert!(snapshot.load.is_some());
+    // Windows has no load average.
+    assert_eq!(snapshot.load.is_some(), !cfg!(windows));
     assert!(snapshot.uptime_seconds.unwrap() > 0);
     assert_eq!(snapshot.processes, None);
     assert!(snapshot.agent.unwrap().resident_bytes > 0);

@@ -23,9 +23,24 @@ Görüntüler macOS 27.3 üzerindeki gerçek pencereden alındı. İçindeki bü
 
 ## Kurulum
 
-Hazır paketler ilk sürüm yayımlandığında [Releases](https://github.com/0furkancolak/pulse-metrics/releases) sayfasında olacak. Pencere iki pakette de vardır.
+**macOS**, [Homebrew](https://brew.sh) ile. Paket Apple Silicon ve Intel işlemcide çalışır:
 
-- **macOS (Apple Silicon, 13 veya üstü):** `.zip` içindeki `pulse-metrics.app`, `Applications` klasörüne taşınıp çift tıklanarak açılabilir. Komut satırı için aynı paketteki `pulse-metrics` dosyası `PATH` üzerindeki bir klasöre kopyalanabilir. Paket bir Apple sertifikasıyla imzalanmadıysa macOS ilk açılışı engeller. Bu durumda System Settings → Privacy & Security altındaki "Open Anyway" düğmesi kullanılabilir.
+```sh
+brew install --cask 0furkancolak/tap/pulse-metrics
+```
+
+**Linux** için paket Releases sayfasındadır.
+
+**Windows**, [Scoop](https://scoop.sh) ile:
+
+```powershell
+scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
+scoop install pulse-metrics
+```
+
+Paketler [Releases](https://github.com/0furkancolak/pulse-metrics/releases) sayfasından elle de indirilebilir. Pencere bütün paketlerde vardır.
+
+- **macOS (Apple Silicon ve Intel, 13 veya üstü):** `.zip` içindeki `pulse-metrics.app`, `Applications` klasörüne taşınıp çift tıklanarak açılabilir. Komut satırı için aynı paketteki `pulse-metrics` dosyası `PATH` üzerindeki bir klasöre kopyalanabilir. Paket imzalı ve Apple onaylıdır.
 - **Linux (x86_64, glibc 2.35 veya üstü):** Paketteki program `libxcb`, `libxcb-xkb` ve `libxkbcommon-x11` kitaplıklarını ister (Ubuntu'da `libxcb-xkb1` ve `libxkbcommon-x11-0`), pencere ayrıca bir Vulkan sürücüsü ister. Uygulama menüsüne şöyle eklenebilir:
 
   ```console
@@ -35,6 +50,7 @@ Hazır paketler ilk sürüm yayımlandığında [Releases](https://github.com/0f
   ```
 
   Simgenin menüde görünmesi için `~/.local/bin` klasörünün `PATH` üzerinde olması gerekir.
+- **Windows (x86_64):** `.zip` içindeki `pulse-metrics.exe`, `PATH` üzerindeki bir klasöre kopyalanabilir. Pencere `pulse-metrics --gui` ile açılır. Paket imzasızdır, elle indirilirse Windows ilk açılışta uyarır.
 - **Kaynaktan:** Aşağıdaki iki bölümde anlatılır. Paketin kendisi `packaging/package.sh` ile `dist/` altında üretilir.
 
 ## Çalıştırma
@@ -92,7 +108,7 @@ host_network_receive_bytes_total{interface="lo"} 49807499
 | `--listen <IP:PORT>` | Dinlenecek adres. Port 0 verilirse boş bir port seçilir ve yazdırılır. | `127.0.0.1:9185` |
 | `--interval <SANİYE>` | İki toplama arasındaki süre, 1 ile 3600 arası. | `5` |
 
-Program Ctrl-C veya `SIGTERM` ile durdurulabilir. Çıkış kodu çalışma hatasında 1, hatalı argümanda 2, `once` bir sınırın aşıldığını bulduğunda 3 olur.
+Program Ctrl-C veya `SIGTERM` (Windows'ta Ctrl-C veya Ctrl-Break) ile durdurulabilir. Çıkış kodu çalışma hatasında 1, hatalı argümanda 2, `once` bir sınırın aşıldığını bulduğunda 3 olur.
 
 Prometheus tarafındaki ayar şöyle yazılabilir:
 
@@ -105,7 +121,7 @@ scrape_configs:
 
 ## Ayar dosyası
 
-Dosya isteğe bağlıdır ve elle yazılır. Yeri Linux'ta `~/.config/pulse-metrics/settings.conf`, macOS'ta `~/Library/Application Support/pulse-metrics/settings.conf` olur. `XDG_CONFIG_HOME` ayarlıysa o klasör kullanılır. Dosya yoksa hiçbir sınır denetlenmez.
+Dosya isteğe bağlıdır ve elle yazılır. Yeri Linux'ta `~/.config/pulse-metrics/settings.conf`, macOS'ta `~/Library/Application Support/pulse-metrics/settings.conf`, Windows'ta `%APPDATA%\pulse-metrics\settings.conf` olur. `XDG_CONFIG_HOME` ayarlıysa o klasör kullanılır. Dosya yoksa hiçbir sınır denetlenmez.
 
 ```ini
 # Aşıldığında uyarı veren sınırlar
@@ -125,7 +141,7 @@ keep_history = on
 
 - Aşılan sınır pencerede ve `once --watch` görünümünde yazıyla gösterilir. `once` uyarıyı stderr'e yazar ve 3 koduyla çıkar.
 - CPU sınırı pencerede ve terminalde canlı görünümde son bir dakikanın ortalamasına bakar. Tek seferlik `once` yalnızca yarım saniyelik ölçümünü bilir.
-- Bildirimler Linux'ta `notify-send`, macOS'ta `osascript` ile gösterilir. Sınır çevresinde gidip gelen bir değer 5 dakika içinde yeniden bildirilmez. `serve` bildirim göstermez, bunun için Prometheus uyarıları kullanılabilir.
+- Bildirimler Linux'ta `notify-send`, macOS'ta `osascript`, Windows'ta PowerShell ile gösterilir (orada gönderen olarak "Windows PowerShell" yazar). Sınır çevresinde gidip gelen bir değer 5 dakika içinde yeniden bildirilmez. `serve` bildirim göstermez, bunun için Prometheus uyarıları kullanılabilir.
 - Hatalı bir satır, satır numarasıyla birlikte hata olarak yazılır.
 
 ## Pencere
@@ -136,6 +152,8 @@ Pencere için güncel kararlı Rust gerekir (1.101 ile denendi). `gui` özelliğ
 $ cargo install --path . --locked --features gui
 $ pulse-metrics gui
 ```
+
+`pulse-metrics --gui` de aynı pencereyi açar.
 
 Ubuntu'da derlemek için `libfontconfig-dev`, `libxkbcommon-x11-dev` ve `libwayland-dev`, çalıştırmak için bir Vulkan sürücüsü (örneğin `libvulkan1` ve `mesa-vulkan-drivers`) gerekir.
 
@@ -172,13 +190,13 @@ Pencere yalnızca çalıştığı bilgisayarı gösterir ve saniyede bir ölçer
 | Yukarı, aşağı, `Page Up`, `Page Down` | Kaydırır |
 | `Cmd+Q` / `Ctrl+Q`, `Cmd+W` / `Ctrl+W` | Programı kapatır |
 
-`keep_history = on` ile son bir saat `~/.local/state/pulse-metrics/history.tsv` dosyasında (macOS'ta `Application Support` klasöründe) saklanır ve sonraki açılışta gösterilir. Dosya 4 MiB'ı geçmez, yalnızca kullanıcının kendisi okuyabilir ve süreç adı içermez.
+`keep_history = on` ile son bir saat `~/.local/state/pulse-metrics/history.tsv` dosyasında (macOS'ta `Application Support` klasöründe, Windows'ta `%LOCALAPPDATA%\pulse-metrics` altında) saklanır ve sonraki açılışta gösterilir. Dosya 4 MiB'ı geçmez, yalnızca kullanıcının kendisi okuyabilir ve süreç adı içermez. Windows'ta dosya bulunduğu klasörün izinlerini alır: kullanıcı profili başkalarına kapalıdır, ama `XDG_STATE_HOME` ile profil dışında bir klasör seçilirse o klasörün izinleri geçerli olur.
 
 ## Ölçümler
 
 | Ad | Tür | Etiketler |
 | --- | --- | --- |
-| `host_load1`, `host_load5`, `host_load15` | gauge | |
+| `host_load1`, `host_load5`, `host_load15` (Windows'ta yok) | gauge | |
 | `host_uptime_seconds` | gauge | |
 | `host_cpu_usage_ratio` (0 ile 1 arası) | gauge | `cpu` |
 | `host_memory_total_bytes`, `host_memory_available_bytes` | gauge | |
@@ -204,7 +222,7 @@ Pencere yalnızca çalıştığı bilgisayarı gösterir ve saniyede bir ölçer
 - CPU kullanımı iki okuma arasındaki farktır. Bu nedenle ilk ölçüm yaklaşık yarım saniye sürer.
 - Pencere aynı toplayıcıyı arka planda çalıştırır ve sonuçları en fazla 3601 örneklik bir geçmişte tutar. Her örnekte en çok 18 süreç saklanır, tam liste yalnızca son ölçüm için vardır. Uzun aralıklarda grafik her nokta için en yüksek değeri çizer, yani kısa sıçramalar kaybolmaz. Hızlar iki sayaç okumasının farkından hesaplanır, ölçülmeyen süreler grafikte boşluk olarak kalır.
 - Grafikler ölçümleri düz çizgiyle birleştirir. Bütün eksenler sıfırdan başlar.
-- Bellek baskısı Linux'ta `/proc/pressure/memory`, macOS'ta `sysctl` ile, pil durumu Linux'ta `/sys/class/power_supply`, macOS'ta `pmset` ile okunur. Bunun için ek paket kullanılmaz. Sıcaklıklar `sysinfo` ile gelir.
+- Bellek baskısı Linux'ta `/proc/pressure/memory`, macOS'ta `sysctl`, Windows'ta düşük bellek bildirimi ile, pil durumu Linux'ta `/sys/class/power_supply`, macOS'ta `pmset`, Windows'ta `GetSystemPowerStatus` ile okunur. Bunun için ek paket kullanılmaz. Sıcaklıklar `sysinfo` ile gelir.
 - Terminal görünümü [`ratatui`](https://crates.io/crates/ratatui) ile çizilir. Terminal penceresi kapandığında bir saniye içinde kendiliğinden biter.
 - Canlı görünümler hiç veri taşımamış ağ arayüzlerini listelemez, macOS'ta bunlardan bir düzineden fazla bulunur. `once` ve `/metrics` hepsini yazar.
 - Pencere simgeleri [Lucide](https://lucide.dev) kümesindendir ve programa gömülüdür. Lisansı `assets/icons/LICENSE` dosyasındadır.
@@ -234,8 +252,10 @@ Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), g
 
 ## Sınırlar
 
-- Yayımlanmış bir sürüm henüz yok. macOS paketi, `.app` ile çift tıklama, simge dosyası (`icon.icns`), imzalama ve Apple onayı bir Mac'te denenmedi. Çift tıklamayla açılış yalnızca Linux'ta, aynı klasör yapısıyla ve terminal olmadan sınandı.
-- macOS'ta yalnızca macOS 27.3 çalıştıran bir Apple M4 üzerinde denendi: `once`, `once --watch`, `serve`, pencere, `pmset` ve `sysctl` çağrıları. Değerler `sysctl`, `memory_pressure`, `df`, `netstat`, `ioreg` ve `ps` çıktılarıyla karşılaştırıldı. Daha eski macOS sürümleri, Intel işlemciler ve pille çalışma denenmedi. `osascript` ile bildirim gösterme de denenmedi.
+- Windows'ta testler GitHub'ın Windows Server 2022 makinesinde koşar. Pencere orada ekran kartı olmadan açılıp ekran görüntüsüne bakıldı, elle kullanılmadı. Bildirim, pil ve düşük bellek uyarısı gerçek bir Windows bilgisayarda denenmedi.
+- Windows'ta yük ortalaması (load average) yoktur, çünkü Windows bunu ölçmez. Bellek baskısının yalnızca iki düzeyi vardır: "normal" ve "warning". Aygıt adı olarak birimin yolu (`C:\`) yazılır. Yönetici olmadan çalışırken başka kullanıcılara ve sisteme ait bazı süreçlerin değerleri 0 görünür. Sıcaklık çoğu bilgisayarda yalnızca yöneticiye bildirilir.
+- Windows'ta pencere bir konsol programından açılır, o konsol kapatılırsa pencere de kapanır.
+- macOS'ta yalnızca macOS 27.3 çalıştıran bir Apple M4 üzerinde denendi: `once`, `once --watch`, `serve`, pencere, `pmset` ve `sysctl` çağrıları. Değerler `sysctl`, `memory_pressure`, `df`, `netstat`, `ioreg` ve `ps` çıktılarıyla karşılaştırıldı. Intel sürümü gerçek bir Intel Mac'te değil, Rosetta ile denendi. Daha eski macOS sürümleri ve pille çalışma denenmedi. `osascript` ile bildirim gösterme de denenmedi.
 - macOS'ta `sysinfo` her birim için bütün fiziksel diskin sayaçlarını verir. Bu yüzden disk etkinliği yalnızca başlangıç birimi ve çıkarılabilir diskler için yazılır, ikinci bir dahili disk görünmez.
 - Pencere macOS'ta normal ve Retina ekranda, açık ve koyu görünümde denendi. Klavye, menü çubuğu ve düğmeler orada denendi, fareyle sürükleme ve fareyle grafikte gezinme denenmedi. Linux'ta pencerenin önceki tasarımı yalnızca X11 (Xvfb) üzerinde ve yazılımla çizen Vulkan sürücüsüyle denendi, yeni tasarım, Wayland ve gerçek ekran kartı denenmedi.
 - Linux'ta ulaşılamayan bir ekran (`DISPLAY` veya `WAYLAND_DISPLAY`) artık anlaşılır bir hatayla bildirilir. Bu değişiklik ve testleri yalnızca Mac'te yazıldı, Linux'ta henüz çalıştırılmadı.

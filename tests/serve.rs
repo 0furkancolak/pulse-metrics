@@ -2,7 +2,6 @@ mod support;
 
 use std::collections::HashSet;
 use std::net::{TcpListener, TcpStream};
-use std::os::unix::process::ExitStatusExt;
 use std::thread;
 use std::time::Duration;
 
@@ -58,14 +57,29 @@ fn slow_scrapers_do_not_delay_collection() {
     assert!(after >= before + 3.0, "only went from {before} to {after}");
 }
 
+#[cfg(unix)]
 #[test]
 fn signals_stop_the_agent_and_free_its_port() {
+    use std::os::unix::process::ExitStatusExt;
+
     for (name, number) in [("-TERM", 15), ("-INT", 2)] {
         let mut agent = RunningAgent::start();
         let _open_connection = agent.connect();
         assert_eq!(agent.signal(name).signal(), Some(number));
         assert!(TcpStream::connect(agent.address).is_err());
     }
+}
+
+/// What Ctrl+C and Ctrl+Break do in a console.
+#[cfg(windows)]
+#[test]
+fn ctrl_break_stops_the_agent_and_frees_its_port() {
+    const STATUS_CONTROL_C_EXIT: u32 = 0xC000_013A;
+
+    let mut agent = RunningAgent::start();
+    let _open_connection = agent.connect();
+    assert_eq!(agent.press_ctrl_break().code(), Some(STATUS_CONTROL_C_EXIT.cast_signed()));
+    assert!(TcpStream::connect(agent.address).is_err());
 }
 
 #[test]

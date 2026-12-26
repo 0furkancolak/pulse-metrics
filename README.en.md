@@ -23,9 +23,24 @@ The pictures show the real window on macOS 27.3. Every value, disk and process n
 
 ## Installation
 
-Packages will be on the [Releases](https://github.com/0furkancolak/pulse-metrics/releases) page once the first version is out. Both contain the window.
+**macOS**, with [Homebrew](https://brew.sh). The package runs on Apple Silicon and Intel:
 
-- **macOS (Apple Silicon, 13 or later):** move `pulse-metrics.app` to `Applications` and double-click it. For the command line, copy the `pulse-metrics` file from the same package to a folder on your `PATH`. If the package was not signed with an Apple certificate, macOS blocks the first start. "Open Anyway" under System Settings → Privacy & Security lets it through.
+```sh
+brew install --cask 0furkancolak/tap/pulse-metrics
+```
+
+The package for **Linux** is on the Releases page.
+
+**Windows**, with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
+scoop install pulse-metrics
+```
+
+The packages can also be downloaded by hand from the [Releases](https://github.com/0furkancolak/pulse-metrics/releases) page. All of them contain the window.
+
+- **macOS (Apple Silicon and Intel, 13 or later):** move `pulse-metrics.app` to `Applications` and double-click it. For the command line, copy the `pulse-metrics` file from the same package to a folder on your `PATH`. The package is signed and approved by Apple.
 - **Linux (x86_64, glibc 2.35 or later):** the program needs `libxcb`, `libxcb-xkb` and `libxkbcommon-x11` (`libxcb-xkb1` and `libxkbcommon-x11-0` on Ubuntu), and the window needs a Vulkan driver. To add it to the application menu, with `~/.local/bin` on your `PATH`:
 
   ```console
@@ -34,6 +49,7 @@ Packages will be on the [Releases](https://github.com/0furkancolak/pulse-metrics
   $ install -Dm644 pulse-metrics.svg ~/.local/share/icons/hicolor/scalable/apps/pulse-metrics.svg
   ```
 
+- **Windows (x86_64):** copy `pulse-metrics.exe` from the `.zip` to a folder on your `PATH`. `pulse-metrics --gui` opens the window. The package is not signed, so Windows warns when a copy downloaded by hand is opened.
 - **From source:** Rust 1.95 or later is enough without the window. The window was tried with Rust 1.101, and on Ubuntu its build needs `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libwayland-dev`.
 
   ```console
@@ -49,10 +65,10 @@ $ pulse-metrics once --json                  # the same values for a script
 $ pulse-metrics once --watch --interval 5    # a live view in the terminal, Q closes it
 $ pulse-metrics serve                        # http://127.0.0.1:9185/metrics, collected every 5 s
 $ pulse-metrics serve --listen 127.0.0.1:9200 --interval 15
-$ pulse-metrics gui
+$ pulse-metrics gui                          # the window, --gui does the same
 ```
 
-The exit status is 1 for a failure, 2 for a wrong argument and 3 when `once` finds a limit exceeded. Limits, notifications and saved history are set in an optional file, `~/.config/pulse-metrics/settings.conf` on Linux and `~/Library/Application Support/pulse-metrics/settings.conf` on macOS:
+The exit status is 1 for a failure, 2 for a wrong argument and 3 when `once` finds a limit exceeded. Limits, notifications and saved history are set in an optional file, `~/.config/pulse-metrics/settings.conf` on Linux, `~/Library/Application Support/pulse-metrics/settings.conf` on macOS and `%APPDATA%\pulse-metrics\settings.conf` on Windows:
 
 ```ini
 cpu_percent = 90
@@ -69,7 +85,11 @@ The [Turkish README](README.md) lists every metric, every key of the window and 
 
 ## Limits
 
-- On macOS it was tried only on macOS 27.3 with an Apple M4: `once`, `once --watch`, `serve` and the window, with values compared to the tools of the system. Older versions of macOS, Intel processors, notifications, dragging panels with the mouse, the packaged app, signing and the notarization by Apple are untried.
+- On Windows the tests run on a Windows Server 2022 machine of GitHub. The window was opened there without a graphics card and a picture of it was checked, but nobody has used it by hand. Notifications, batteries and the low memory state were not tried on a real Windows computer.
+- Windows has no load average, and its memory pressure is only "normal" or "warning". Devices are named by the path of the volume (`C:\`). Without administrator rights, some processes of the system and of other users show 0, and most computers report temperatures only to administrators.
+- On Windows the window belongs to the console it was started from and closes with it.
+- On Windows the saved history gets the access rules of its folder. Your profile is closed to other users, but a folder outside of it, chosen with `XDG_STATE_HOME`, may not be.
+- On macOS it was tried only on macOS 27.3 with an Apple M4: `once`, `once --watch`, `serve` and the window, with values compared to the tools of the system. The Intel version was tried with Rosetta and not on a real Intel Mac. Older versions of macOS, notifications and dragging panels with the mouse are untried.
 - On Linux, only the earlier design of the window was tried, on X11 with a software Vulkan driver. The new design, Wayland, a real graphics card and the new error message for an unreachable display were not run there.
 - On Linux, temperature, battery and swap were only seen with made-up system files, and notifications only with a stand-in for `notify-send`.
 - `/metrics` has no authentication and no TLS. It listens on `127.0.0.1` unless told otherwise.

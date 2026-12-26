@@ -30,10 +30,21 @@ fn has_own_counters(_disk: &Disk) -> bool {
     true
 }
 
+/// On Windows `sysinfo` offers the label of a volume, which is often empty and can repeat.
+#[cfg(windows)]
+pub fn device_name(disk: &Disk) -> String {
+    disk.mount_point().to_string_lossy().into_owned()
+}
+
+#[cfg(not(windows))]
+pub fn device_name(disk: &Disk) -> String {
+    disk.name().to_string_lossy().into_owned()
+}
+
 fn describe(disk: &Disk) -> Drive {
     let usage = disk.usage();
     Drive {
-        device: disk.name().to_string_lossy().into_owned(),
+        device: device_name(disk),
         read_bytes: usage.total_read_bytes,
         written_bytes: usage.total_written_bytes,
     }

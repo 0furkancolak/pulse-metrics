@@ -21,3 +21,26 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - run: cargo clippy --locked --all-targets --features gui -- -D warnings
       - run: cargo test --locked --features gui
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      # The tests compare files byte by byte, so Git must not change their line ends.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt; rustup default stable
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets --features gui -- -D warnings
+      - run: cargo test --locked --features gui
+      - run: packaging/package.sh
+        shell: bash
+      - run: dist/pulse-metrics-*/pulse-metrics.exe once --top 5
+        shell: bash
+      # The machine has no graphics card, so Windows draws in software.
+      - run: packaging/windows/open-window.ps1 -Program (Get-Item dist/*/pulse-metrics.exe) -Picture window.png
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window
+          path: window.png
