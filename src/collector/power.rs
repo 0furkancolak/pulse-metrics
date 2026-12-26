@@ -1,5 +1,6 @@
 //! Battery state, from what each operating system offers without an extra library.
 
+#[cfg(any(not(windows), test))]
 use crate::snapshot::{Battery, BatteryState};
 
 #[cfg(target_os = "linux")]
