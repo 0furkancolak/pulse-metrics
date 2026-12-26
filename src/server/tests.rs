@@ -89,7 +89,9 @@ fn writing_to_a_client_that_never_reads_stops_at_the_deadline() {
     let (stream, _) = listener.accept().unwrap();
 
     let more_than_socket_buffers_hold = vec![0; 64 * 1024 * 1024];
-    let error =
-        DeadlineStream::new(&stream, SHORT_TIMEOUT).write_all(&more_than_socket_buffers_hold).unwrap_err();
+    let mut client = DeadlineStream::new(&stream, SHORT_TIMEOUT);
+    // Windows takes a single write of any size, and only the next one has to wait.
+    let mut writes = (0..2).map(|_| client.write_all(&more_than_socket_buffers_hold));
+    let error = writes.find_map(Result::err).unwrap();
     assert_eq!(error.kind(), ErrorKind::TimedOut);
 }

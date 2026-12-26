@@ -4,6 +4,8 @@ mod archive;
 mod assets;
 mod board;
 mod chart;
+#[cfg(windows)]
+mod console;
 mod display;
 mod export;
 mod files;
@@ -45,6 +47,8 @@ pub fn run() -> io::Result<()> {
     if !display::is_available() {
         return Err(io::Error::other("cannot open a window: neither WAYLAND_DISPLAY nor DISPLAY is set"));
     }
+    #[cfg(windows)]
+    console::close_if_unshared();
     display::application().with_assets(assets::Assets).run(|cx: &mut App| {
         quit_with_the_window(cx);
         bind_shortcuts(cx);

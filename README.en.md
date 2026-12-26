@@ -87,7 +87,7 @@ The [Turkish README](README.md) lists every metric, every key of the window and 
 
 - On Windows the tests run on a Windows Server 2022 machine of GitHub. The window was opened there without a graphics card and a picture of it was checked, but nobody has used it by hand. Notifications, batteries and the low memory state were not tried on a real Windows computer.
 - Windows has no load average, and its memory pressure is only "normal" or "warning". Devices are named by the path of the volume (`C:\`). Without administrator rights, some processes of the system and of other users show 0, and most computers report temperatures only to administrators.
-- On Windows the window belongs to the console it was started from and closes with it.
+- On Windows a window that was started from a terminal closes together with that terminal.
 - On Windows the saved history gets the access rules of its folder. Your profile is closed to other users, but a folder outside of it, chosen with `XDG_STATE_HOME`, may not be.
 - On macOS it was tried only on macOS 27.3 with an Apple M4: `once`, `once --watch`, `serve` and the window, with values compared to the tools of the system. The Intel version was tried with Rosetta and not on a real Intel Mac. Older versions of macOS, notifications and dragging panels with the mouse are untried.
 - On Linux, only the earlier design of the window was tried, on X11 with a software Vulkan driver. The new design, Wayland, a real graphics card and the new error message for an unreachable display were not run there.
