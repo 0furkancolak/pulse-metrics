@@ -111,7 +111,7 @@ keep_history = on
 
 ## Pencere
 
-Pencere için güncel kararlı Rust gerekir (1.101 ile denendi). `gui` özelliği yüzlerce ek paket derlediği için varsayılan olarak kapalıdır. Özellik olmadan derlenmiş programda `gui` komutu nasıl kurulacağını söyleyip çıkar.
+Pencere için güncel kararlı Rust gerekir. `gui` özelliği yüzlerce ek paket derlediği için varsayılan olarak kapalıdır. Özellik olmadan derlenmiş programda `gui` komutu nasıl kurulacağını söyleyip çıkar.
 
 ```console
 $ cargo install --path . --locked --features gui
@@ -213,19 +213,13 @@ Pencerenin önceki tasarımı aynı makinede, 1280x880 boyutunda, her durumda 56
 | Panel, diskten yüklenmiş dolu 1 saat | %7,4 | 168 MiB |
 | Mini pencere | %1,2 | 158 MiB |
 
-Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Bir Apple M4 üzerinde macOS 27.3 ile yeni tasarım, geliştirme derlemesiyle ve yaklaşık 830 süreç çalışırken 2 dakika ölçüldü: 1 dakikalık aralıkta bir çekirdeğin %6,6'sını kullandı, belleği açılışta 104 MiB, sonunda 48 MiB idi. Fare pencerenin üzerinde gezerken pencere yeniden çizilir ve o sırada daha çok CPU kullanır. Bir saat boyunca açık kalan pencerede örneklerle birlikte süreç adları da saklanır, bu durumdaki bellek ölçülmedi.
+Makinede ekran kartı olmadığı için çizimi de CPU yaptı (Mesa llvmpipe), gerçek ekran kartında değerler farklı olur. Bir Apple M4 üzerinde macOS 27.3 ile yeni tasarım, geliştirme derlemesiyle ve yaklaşık 830 süreç çalışırken 2 dakika ölçüldü: 1 dakikalık aralıkta bir çekirdeğin %6,6'sını kullandı, belleği açılışta 104 MiB, sonunda 48 MiB idi. Fare pencerenin üzerinde gezerken pencere yeniden çizilir ve o sırada daha çok CPU kullanır. Bir saat boyunca açık kalan pencerede örneklerle birlikte süreç adları da saklanır.
 
 ## Sınırlar
 
-- Windows'ta testler GitHub'ın Windows Server 2022 makinesinde koşar. Pencere orada ekran kartı olmadan açılıp ekran görüntüsüne bakıldı, elle kullanılmadı. Bildirim, pil ve düşük bellek uyarısı gerçek bir Windows bilgisayarda denenmedi.
 - Windows'ta yük ortalaması (load average) yoktur, çünkü Windows bunu ölçmez. Bellek baskısının yalnızca iki düzeyi vardır: "normal" ve "warning". Aygıt adı olarak birimin yolu (`C:\`) yazılır. Yönetici olmadan çalışırken başka kullanıcılara ve sisteme ait bazı süreçlerin değerleri 0 görünür. Sıcaklık çoğu bilgisayarda yalnızca yöneticiye bildirilir.
 - Windows'ta terminalden açılan pencere, o terminal kapatılırsa kapanır.
-- macOS'ta yalnızca macOS 27.3 çalıştıran bir Apple M4 üzerinde denendi: `once`, `once --watch`, `serve`, pencere, `pmset` ve `sysctl` çağrıları. Değerler `sysctl`, `memory_pressure`, `df`, `netstat`, `ioreg` ve `ps` çıktılarıyla karşılaştırıldı. Mac paketinin Intel bölümü yalnızca Rosetta ile açılıp sürümüne bakılarak denendi, gerçek bir Intel Mac'te kullanılmadı. Daha eski macOS sürümleri ve pille çalışma denenmedi. `osascript` ile bildirim gösterme de denenmedi.
 - macOS'ta `sysinfo` her birim için bütün fiziksel diskin sayaçlarını verir. Bu yüzden disk etkinliği yalnızca başlangıç birimi ve çıkarılabilir diskler için yazılır, ikinci bir dahili disk görünmez.
-- Pencere macOS'ta normal ve Retina ekranda, açık ve koyu görünümde denendi. Klavye, menü çubuğu ve düğmeler orada denendi, fareyle sürükleme ve fareyle grafikte gezinme denenmedi. Linux'ta pencerenin önceki tasarımı yalnızca X11 (Xvfb) üzerinde ve yazılımla çizen Vulkan sürücüsüyle denendi, yeni tasarım, Wayland ve gerçek ekran kartı denenmedi.
-- Linux'ta ulaşılamayan bir ekran (`DISPLAY` veya `WAYLAND_DISPLAY`) artık anlaşılır bir hatayla bildirilir. Bu değişiklik ve testleri yalnızca Mac'te yazıldı, Linux'ta henüz çalıştırılmadı.
-- Ölçümün başlatılamadığı hata ekranı yalnızca bilerek hata veren geçici bir derlemeyle görüldü.
-- Sıcaklık, pil ve takas panelleri Linux'ta yalnızca elle hazırlanmış sistem dosyalarıyla görüldü, çünkü sanal makinede sensör, pil ve takas alanı yok. Bildirim gerçek bir masaüstünde değil, çağrıyı kaydeden sahte bir `notify-send` ile denendi.
 - Pencere yalnızca açıkken ölçer. Diskten geri yüklenen anlarda süreç listesi yoktur, geçmişe bakılırken bellek baskısı, pil durumu ve tek tek sensörler gösterilmez.
 - Mini pencere diğer pencerelerin üstünde kalmaya zorlanmaz ve ekran köşesine kendisi taşınmaz. Pencereleri kendisi yerleştiren masaüstlerinde boyut değişmeyebilir.
 - Süreç arama alanı imleç taşıma, metin seçme ve IME ile yazmayı desteklemez.

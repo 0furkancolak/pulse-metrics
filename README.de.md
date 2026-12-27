@@ -56,7 +56,7 @@ scoop install pulse-metrics
 
 **Installationsdateien** finden Sie auf der [Seite der neuesten Version](https://github.com/0furkancolak/pulse-metrics/releases/latest): `.dmg` für macOS, `setup.exe` für Windows und `.deb` für Debian und Ubuntu (x86_64). Dort liegen auch ein `.tar.gz` für andere Linux-Distributionen und `SHA256SUMS`. Das Mac-Paket ist signiert und von Apple freigegeben. Die Windows-Dateien sind nicht signiert, deshalb warnt Windows beim Öffnen einer selbst heruntergeladenen Kopie.
 
-**Aus dem Quellcode**. Für das Terminal genügt Rust 1.95, das Fenster wurde mit 1.101 getestet:
+**Aus dem Quellcode**. Für das Terminal genügt Rust 1.95, das Fenster braucht ein aktuelles stabiles Rust:
 
 ```sh
 git clone https://github.com/0furkancolak/pulse-metrics
@@ -102,16 +102,13 @@ keep_history = on
 - `/metrics` hat weder Anmeldung noch TLS. Ohne eine andere Adresse mit `--listen` ist es nur unter `127.0.0.1` erreichbar.
 - Es gibt keine GPU-Werte, und Prozesse lassen sich aus dem Fenster nicht beenden.
 - Das Fenster misst nur, solange es offen ist. Ohne `keep_history = on` geht der Verlauf beim Schließen verloren.
-- Unter Windows laufen die Tests auf einem Windows Server 2022 von GitHub, dort wurde auch ein Bild des Fensters geprüft. Von Hand hat es dort noch niemand benutzt. Benachrichtigungen, Akku und der Zustand bei wenig Speicher sind auf einem echten Windows-Rechner ungetestet.
-- Unter Linux wurde nur die frühere Gestaltung des Fensters getestet. Die heutige, Wayland und eine echte Grafikkarte sind dort ungetestet.
-- Unter macOS wurde es auf einem Apple M4 mit macOS 27.3 getestet. Der Intel-Teil des Mac-Pakets wurde nur mit Rosetta gestartet, nie auf einem echten Intel-Mac benutzt. Benachrichtigungen und das Verschieben von Bereichen mit der Maus sind ungetestet.
 - In einem Container beschreiben die Werte den Rechner und nicht die Grenzen des Containers.
 
 Die [vollständige Liste](docs/usage.md#limits) steht in der englischen Referenz.
 
 ## Dokumentation
 
-- [Vollständige Referenz](docs/usage.md) (auf Englisch): alle Optionen und Tasten, Funktionsweise, Tests und sämtliche Grenzen
+- [Vollständige Referenz](docs/usage.md) (auf Englisch): alle Optionen und Tasten, Funktionsweise und sämtliche Grenzen
 - [Änderungen](CHANGELOG.md)
 - `pulse-metrics --help` zeigt die Optionen im Terminal (auf Englisch)
 

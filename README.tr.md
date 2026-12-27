@@ -56,7 +56,7 @@ scoop install pulse-metrics
 
 **Kurulum dosyaları** [son sürümün sayfasındadır](https://github.com/0furkancolak/pulse-metrics/releases/latest): macOS için `.dmg`, Windows için `setup.exe`, Debian ve Ubuntu için `.deb` (x86_64). Diğer Linux dağıtımları için `.tar.gz` ve `SHA256SUMS` da aynı sayfadadır. Mac paketi imzalıdır ve Apple onaylıdır. Windows dosyaları imzasızdır, bu yüzden elle indirdiğiniz kopyayı açarken Windows uyarı gösterir.
 
-**Kaynaktan** kurarken terminal için Rust 1.95 yeterlidir, pencere 1.101 ile denendi:
+**Kaynaktan** kurarken terminal için Rust 1.95 yeterlidir, pencere için güncel kararlı Rust gerekir:
 
 ```sh
 git clone https://github.com/0furkancolak/pulse-metrics
@@ -102,16 +102,13 @@ keep_history = on
 - `/metrics` adresinde kimlik doğrulama ve TLS yoktur. `--listen` ile başka bir adres seçmediğiniz sürece `127.0.0.1` dinlenir.
 - GPU ölçümü yoktur, pencereden süreç sonlandırılamaz.
 - Pencere yalnızca açıkken ölçer. `keep_history = on` yazılmadıysa geçmiş kapanışta silinir.
-- Windows'ta testler GitHub'ın Windows Server 2022 makinesinde koşar, pencerenin ekran görüntüsüne de orada bakıldı. Orada elle kullanan olmadı. Bildirim, pil ve düşük bellek durumu gerçek bir Windows bilgisayarda denenmedi.
-- Linux'ta pencerenin yalnızca önceki tasarımı denendi. Bugünkü tasarım, Wayland ve gerçek ekran kartı orada denenmedi.
-- macOS'ta Apple M4 ve macOS 27.3 ile denendi. Mac paketinin Intel bölümü yalnızca Rosetta ile açılıp sürümüne bakılarak denendi, gerçek bir Intel Mac'te kullanılmadı. Bildirimler ve panelleri fareyle sürükleme denenmedi.
 - Konteyner içinde değerler konteynerin sınırlarını değil, makineyi anlatır.
 
 [Listenin tamamı](docs/usage.tr.md#sınırlar) ayrıntılı başvurudadır.
 
 ## Belgeler
 
-- [Ayrıntılı başvuru](docs/usage.tr.md): bütün seçenekler ve tuşlar, nasıl çalıştığı, nasıl denendiği, sınırların tamamı
+- [Ayrıntılı başvuru](docs/usage.tr.md): bütün seçenekler ve tuşlar, nasıl çalıştığı, sınırların tamamı
 - [Değişiklikler](CHANGELOG.md)
 - `pulse-metrics --help` seçenekleri terminalde gösterir (İngilizce)
 

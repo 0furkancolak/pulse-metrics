@@ -56,7 +56,7 @@ scoop install pulse-metrics
 
 **Installers** are on the [page of the latest release](https://github.com/0furkancolak/pulse-metrics/releases/latest): `.dmg` for macOS, `setup.exe` for Windows and `.deb` for Debian and Ubuntu (x86_64). A `.tar.gz` for other Linux distributions and `SHA256SUMS` are there as well. The Mac package is signed and approved by Apple. The Windows files are not signed, so Windows warns when you open a copy that you downloaded yourself.
 
-**From source**. Rust 1.95 is enough for the terminal, and the window was tried with 1.101:
+**From source**. Rust 1.95 is enough for the terminal, and the window needs a current stable Rust:
 
 ```sh
 git clone https://github.com/0furkancolak/pulse-metrics
@@ -102,16 +102,13 @@ keep_history = on
 - `/metrics` has no authentication and no TLS. It listens on `127.0.0.1` unless you choose another address with `--listen`.
 - There are no GPU metrics, and processes cannot be ended from the window.
 - The window measures only while it is open. Its history is lost at the end unless you set `keep_history = on`.
-- On Windows the tests run on a Windows Server 2022 machine of GitHub, and a picture of the window was checked there. Nobody has used it there by hand. Notifications, batteries and the low memory state are untried on a real Windows computer.
-- On Linux only the earlier design of the window was tried. The present one, Wayland and a real graphics card are untried there.
-- On macOS it was tried on an Apple M4 with macOS 27.3. The Intel half of the Mac package was only started with Rosetta, never used on a real Intel Mac. Notifications and dragging panels with the mouse are untried.
 - Inside a container the values describe the machine and not the limits of the container.
 
 The [full list](docs/usage.md#limits) is in the reference.
 
 ## Documentation
 
-- [Full reference](docs/usage.md): every option and key, how it works, how it was checked, all limits
+- [Full reference](docs/usage.md): every option and key, how it works and all limits
 - [Changelog](CHANGELOG.md)
 - `pulse-metrics --help` shows the options in the terminal
 

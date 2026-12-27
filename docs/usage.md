@@ -111,7 +111,7 @@ keep_history = on
 
 ## Window
 
-The window needs a current stable Rust to build (tried with 1.101). The `gui` feature is off by default because it compiles hundreds of additional packages. A program that was built without it explains in the `gui` command how to install it.
+The window needs a current stable Rust to build. The `gui` feature is off by default because it compiles hundreds of additional packages. A program that was built without it explains in the `gui` command how to install it.
 
 ```console
 $ cargo install --path . --locked --features gui
@@ -213,19 +213,13 @@ The earlier design of the window was measured on the same machine at 1280x880, f
 | Panels, a full hour loaded from disk | 7.4% | 168 MiB |
 | Mini window | 1.2% | 158 MiB |
 
-The machine had no graphics card, so the CPU also did the drawing (Mesa llvmpipe). A real graphics card gives other values. The new design was measured on an Apple M4 with macOS 27.3 for 2 minutes, with a development build and about 830 running processes: in the 1 minute range it used 6.6% of one core, and its memory was 104 MiB at the start and 48 MiB at the end. While the mouse moves over the window it is drawn again and uses more CPU. A window that is open for an hour also holds process names with its samples, and the memory of that state was not measured.
+The machine had no graphics card, so the CPU also did the drawing (Mesa llvmpipe). A real graphics card gives other values. The new design was measured on an Apple M4 with macOS 27.3 for 2 minutes, with a development build and about 830 running processes: in the 1 minute range it used 6.6% of one core, and its memory was 104 MiB at the start and 48 MiB at the end. While the mouse moves over the window it is drawn again and uses more CPU. A window that is open for an hour also holds process names with its samples.
 
 ## Limits
 
-- On Windows the tests run on a Windows Server 2022 machine of GitHub. The window was opened there without a graphics card and a picture of it was checked, but it was not used by hand. Notifications, the battery and the low memory alert are untried on a real Windows computer.
 - Windows has no load average, because it does not measure one. Memory pressure has only two levels, "normal" and "warning". The path of the volume (`C:\`) stands for the name of the device. Without administrator rights, some processes of other users and of the system show 0. Most computers report temperatures only to administrators.
 - On Windows a window that was started from a terminal closes together with that terminal.
-- On macOS it was tried only on an Apple M4 with macOS 27.3: `once`, `once --watch`, `serve`, the window, and the calls to `pmset` and `sysctl`. The values were compared with those of `sysctl`, `memory_pressure`, `df`, `netstat`, `ioreg` and `ps`. The Intel half of the Mac package was only started with Rosetta, never used on a real Intel Mac. Older versions of macOS, running on battery and notifications with `osascript` are untried.
 - On macOS `sysinfo` gives the counters of the whole physical disk for each volume. Disk activity is therefore written only for the startup volume and removable disks, and a second internal disk is not visible.
-- On macOS the window was tried on normal and Retina displays, in light and dark. Keyboard, menu bar and buttons were tried there, dragging with the mouse and pointing at a chart were not. On Linux only the earlier design was tried, on X11 (Xvfb) with a Vulkan driver that draws in software. The new design, Wayland and a real graphics card are untried there.
-- On Linux a display that cannot be reached (`DISPLAY` or `WAYLAND_DISPLAY`) is now reported with a clear error. This change and its tests were written on a Mac and have not been run on Linux yet.
-- The error screen for a measurement that cannot start was seen only with a temporary build that failed on purpose.
-- The panels for temperature, battery and swap were seen on Linux only with system files made by hand, because the virtual machine has no sensor, battery or swap space. Notifications were tried with a stand-in for `notify-send` that records the call, and not on a real desktop.
 - The window measures only while it is open. Moments that were restored from disk have no process list. Memory pressure, the state of the battery and single sensors are not shown when you look back.
 - The mini window is not forced above other windows and does not move to a corner of the screen by itself. On desktops that place windows themselves its size may not change.
 - The field for searching processes does not support moving the cursor, selecting text or input methods (IME).
