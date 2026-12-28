@@ -4047,6 +4047,7 @@ dependencies = [
  "ratatui",
  "serde_json",
  "sysinfo 0.40.5",
+ "tempfile",
  "windows-sys 0.61.2",
 ]
 
