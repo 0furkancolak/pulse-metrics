@@ -7,7 +7,7 @@ use gpui::{
 
 use super::widgets::{BAR_HEIGHT, ROW_HEIGHT, interactive, key_label, popover};
 use super::{Menu, View, on_click};
-use crate::gui::keys::{Command, MenuEntry, save_entries, shortcut_label, window_entries};
+use crate::gui::keys::{Command, MenuEntry, save_entries, shortcut_label, update_entries, window_entries};
 use crate::gui::theme::Colors;
 
 impl View {
@@ -20,13 +20,16 @@ impl View {
             cx.notify();
         });
         let row = |entry: MenuEntry| self.menu_row(entry, colors, cx);
+        let line = || div().h(px(1.0)).my_1().bg(colors.border);
         let list = popover(colors)
             .occlude()
             .w(px(300.0))
             .p_1()
             .children(save_entries().map(row))
-            .child(div().h(px(1.0)).my_1().bg(colors.border))
+            .child(line())
             .children(window_entries().map(row))
+            .child(line())
+            .children(update_entries().map(row))
             .on_mouse_down_out(close);
         Some(div().absolute().top(BAR_HEIGHT).right_2().child(list))
     }

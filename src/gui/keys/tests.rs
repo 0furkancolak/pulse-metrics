@@ -43,3 +43,8 @@ fn keys_that_do_something_are_not_text() {
     assert_eq!(typed_text(&key("\t")), None);
     assert_eq!(typed_text(&Keystroke::default()), None);
 }
+
+#[test]
+fn commands_without_a_shortcut_show_none() {
+    assert_eq!(shortcut_label(Command::LookForUpdate), "");
+}

@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, AppContext, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement,
+    AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, Pixels, Render, ScrollHandle, SharedString, Size,
     StatefulInteractiveElement, Styled, Task, UniformListScrollHandle, Window, div, point, px,
 };
@@ -28,6 +28,7 @@ use super::keys::{self, Command, InputMode, Run, Scroll};
 use super::preferences::Preferences;
 use super::state::{Dashboard, Traffic};
 use super::theme::{Colors, ThemeChoice};
+use super::update_bar::{self, ChangeUpdateChecks, LookForUpdate, UpdateBar};
 use super::{MIN_WINDOW_SIZE, WINDOW_SIZE};
 use crate::paths;
 use collection::start_collecting;
@@ -67,6 +68,7 @@ pub struct View {
     scroll: ScrollHandle,
     table_scroll: UniformListScrollHandle,
     preferences_path: Option<PathBuf>,
+    updates: Entity<UpdateBar>,
     /// Dropping the task stops the collection.
     _collection: Task<()>,
     _notice_timer: Task<()>,
@@ -81,6 +83,8 @@ impl View {
         cx.observe_window_appearance(window, |_, _, cx| cx.notify()).detach();
         let preferences_path = paths::state_directory().map(|folder| folder.join("window.conf"));
         let preferences = preferences_path.as_deref().map(Preferences::load).unwrap_or_default();
+        let look = update_look(preferences.theme.colors(window.appearance()));
+        let updates = cx.new(|cx| UpdateBar::new(look, focus.clone(), cx));
         let mut dashboard = Dashboard::new();
         dashboard.range = preferences.range;
         Self {
@@ -98,6 +102,7 @@ impl View {
             scroll: ScrollHandle::new(),
             table_scroll: UniformListScrollHandle::new(),
             preferences_path,
+            updates,
             _collection: start_collecting(cx),
             _notice_timer: Task::ready(()),
         }
@@ -185,6 +190,8 @@ impl View {
             Command::Scroll(scroll) => self.scroll(scroll),
             Command::DismissNotice => self.notice = None,
             Command::Retry => self.retry(cx),
+            Command::LookForUpdate => window.dispatch_action(Box::new(LookForUpdate), cx),
+            Command::ChangeUpdateChecks => window.dispatch_action(Box::new(ChangeUpdateChecks), cx),
         }
         cx.notify();
     }
@@ -335,9 +342,23 @@ fn on_click(command: Command, cx: &Context<View>) -> impl Fn(&ClickEvent, &mut W
     })
 }
 
+/// The colours for the bar about updates.
+fn update_look(colors: Colors) -> update_bar::Look {
+    update_bar::Look {
+        background: colors.window,
+        border: colors.border,
+        text: colors.text,
+        accent: colors.accent,
+        accent_text: colors.on_accent,
+        hover: colors.hover,
+    }
+}
+
 impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = self.theme.colors(window.appearance());
+        self.updates.update(cx, |bar, _| bar.set_look(update_look(colors)));
+        let has_room = !is_too_small_for_board(window.viewport_size());
         div()
             .track_focus(&self.focus)
             .on_action(cx.listener(|view, Run(command): &Run, window, cx| view.run(*command, window, cx)))
@@ -350,6 +371,9 @@ impl Render for View {
             .font_features(tabular_digits())
             .text_size(BODY_TEXT)
             .line_height(px(20.0))
-            .child(self.content(window, colors, cx))
+            .flex()
+            .flex_col()
+            .child(div().flex_1().min_h_0().w_full().child(self.content(window, colors, cx)))
+            .children(has_room.then(|| self.updates.clone()))
     }
 }

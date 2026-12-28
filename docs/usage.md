@@ -133,6 +133,7 @@ The window shows only the computer it runs on and measures once a second. Presen
 - **Export:** The visible time range is written as CSV or JSON to the `Downloads` folder, or to the home folder if there is none. Existing files are not overwritten.
 - **Estimate for a full disk:** If a disk fills steadily for at least 10 minutes of measurements, the time that remains at this rate is shown with the word "Estimate". It is only the trend of the last hour.
 - **Menu:** What is needed less often (saving, arranging, the mini window, the theme) is in the menu with three dots in the toolbar, and on macOS also in the menu bar.
+- **Updates:** The window asks GitHub for the newest version at the start and then once a day. A bar at the bottom shows a new version. **Download** fetches it, and **Install and restart** puts it in place, so running work is not interrupted before you say so. On macOS the signature of the developer is checked first, on Windows the checksum of the release. Copies from an archive or Scoop, and packages on Linux, get a button to the download page instead. **Turn automatic update checks on or off** in the menu changes the daily look, and **Check for updates** looks at once. The question to GitHub holds nothing about you or your files. The terminal never looks for updates.
 - The panels for temperature and battery appear only if the machine reports these values.
 
 | Key | What it does |

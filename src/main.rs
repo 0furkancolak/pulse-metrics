@@ -19,6 +19,8 @@ mod summary;
 #[cfg(test)]
 mod test_directory;
 mod units;
+#[cfg(feature = "gui")]
+mod update;
 mod watch;
 
 use std::env;

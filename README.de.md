@@ -38,6 +38,7 @@ Solange das Fenster offen ist, behält Pulse Metrics die letzte Stunde. Sie gehe
 - **Ausgabe für Skripte.** `once` liefert eine Übersicht oder JSON, das Fenster speichert den sichtbaren Zeitraum als CSV oder JSON.
 - **Eigene Anordnung.** Bereiche lassen sich verschieben und ausblenden. Ein Minifenster zeigt nur CPU, Speicher und Netzwerk.
 - **Prozessnamen bleiben intern.** `/metrics` enthält keine Prozessnamen, und Prozessargumente werden nirgends gezeigt.
+- **Aktualisierungen.** Das Fenster meldet eine neue Version und installiert sie, wenn Sie klicken. Unter Linux öffnet es die Download-Seite. Die tägliche Anfrage bei GitHub lässt sich im Menü abschalten.
 
 ## Installation
 

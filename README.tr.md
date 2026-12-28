@@ -38,6 +38,7 @@ Pulse Metrics, penceresi açıkken son bir saati saklar. O ana dönüp işlemciy
 - **Betikler için çıktı.** `once` özet veya JSON yazar, pencere görünen zamanı CSV veya JSON olarak saklar.
 - **Kendi düzeniniz.** Paneller taşınabilir ve gizlenebilir. Mini pencere yalnızca işlemciyi, belleği ve ağı gösterir.
 - **Süreç adları dışarı çıkmaz.** `/metrics` süreç adı içermez, süreç argümanları hiçbir yerde gösterilmez.
+- **Güncelleme.** Yeni sürüm çıkınca pencere haber verir, tıkladığınızda indirip kurar. Linux'ta indirme sayfasını açar. GitHub'a günde bir bakar, bunu menüden kapatabilirsiniz.
 
 ## Kurulum
 

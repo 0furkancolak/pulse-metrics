@@ -19,6 +19,7 @@ mod processes;
 mod scale;
 mod state;
 mod theme;
+mod update_bar;
 mod view;
 
 use std::fmt::Display;
@@ -78,7 +79,12 @@ fn set_menus(cx: &mut App) {
     let item = |entry: MenuEntry| MenuItem::action(entry.label, Run(entry.command));
     let view = keys::view_entries().into_iter().chain(keys::window_entries());
     cx.set_menus([
-        Menu::new(APP_NAME).items([MenuItem::action("Quit Pulse Metrics", Quit)]),
+        Menu::new(APP_NAME).items(
+            keys::update_entries()
+                .into_iter()
+                .map(item)
+                .chain([MenuItem::action("Quit Pulse Metrics", Quit)]),
+        ),
         Menu::new("File").items(keys::save_entries().map(item)),
         Menu::new("View").items(view.map(item)),
     ]);

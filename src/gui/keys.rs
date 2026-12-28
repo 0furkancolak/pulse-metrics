@@ -4,6 +4,7 @@ use gpui::{Action, Keystroke};
 
 use super::export::Format;
 use super::state::{Step, TimeRange};
+use super::update_bar::{CHECKS_LABEL, LOOK_LABEL};
 use crate::ranking::ProcessOrder;
 
 #[cfg(test)]
@@ -52,6 +53,8 @@ pub enum Command {
     /// Closes the menu, ends the search or leaves the page, whichever comes first.
     GoBack,
     Retry,
+    LookForUpdate,
+    ChangeUpdateChecks,
 }
 
 /// Lets menus and shortcuts run a command.
@@ -84,6 +87,11 @@ pub fn window_entries() -> [MenuEntry; 3] {
     ]
 }
 
+/// These have no shortcut, because they are rarely needed.
+pub fn update_entries() -> [MenuEntry; 2] {
+    [entry(LOOK_LABEL, "", Command::LookForUpdate), entry(CHECKS_LABEL, "", Command::ChangeUpdateChecks)]
+}
+
 /// What has a button in the window too.
 pub fn view_entries() -> [MenuEntry; 6] {
     [
@@ -106,9 +114,12 @@ pub fn shortcuts() -> impl Iterator<Item = (&'static str, Command)> {
     entries.map(|entry| (entry.shortcut, entry.command))
 }
 
-/// How the shortcut of a command is written on this system.
+/// How the shortcut of a command is written on this system. Empty without a shortcut.
 pub fn shortcut_label(command: Command) -> String {
     let shortcut = shortcuts().find(|(_, other)| *other == command).map_or("", |(shortcut, _)| shortcut);
+    if shortcut.is_empty() {
+        return String::new();
+    }
     let (is_shifted, key) = match shortcut.strip_prefix(with_main!("shift-")) {
         Some(key) => (true, key.to_uppercase()),
         None => (false, shortcut.trim_start_matches(with_main!("")).to_uppercase()),

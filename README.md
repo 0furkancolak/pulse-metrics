@@ -38,6 +38,7 @@ While its window is open, Pulse Metrics keeps the last hour. You go back to that
 - **Output for scripts.** `once` prints a summary or JSON, and the window saves the visible time as CSV or JSON.
 - **Your own layout.** Panels can be moved and hidden, and a mini window shows only CPU, memory and network.
 - **Private by default.** `/metrics` never contains process names, and process arguments are shown nowhere.
+- **Updates.** The window tells when a new version is out and installs it when you click. On Linux it opens the download page. The daily look at GitHub can be turned off in the menu.
 
 ## Install
 

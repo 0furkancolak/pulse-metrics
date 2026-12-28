@@ -133,6 +133,7 @@ Pencere yalnızca çalıştığı bilgisayarı gösterir ve saniyede bir ölçer
 - **Dışa aktarma:** Görünen zaman aralığı CSV veya JSON olarak `Downloads` klasörüne, yoksa ev klasörüne yazılır. Var olan dosyanın üzerine yazılmaz.
 - **Dolma tahmini:** En az 10 dakikalık ölçümde bir disk düzenli doluyorsa, bu hızla ne kadar süre kaldığı "Estimate" sözcüğüyle yazılır. Bu yalnızca son bir saatin eğilimidir.
 - **Menü:** Seyrek kullanılan işler (kaydetme, düzenleme, mini pencere, görünüm) araç çubuğundaki üç noktalı menüde ve macOS'ta ekranın üstündeki menü çubuğunda bulunur.
+- **Güncelleme:** Pencere açılışta ve sonra günde bir kez GitHub'dan en yeni sürümü sorar. Yeni sürüm varsa altta bir çubuk çıkar. **Download** indirir, **Install and restart** kurup uygulamayı yeniden açar, siz tıklamadan çalışan iş kesilmez. Kurmadan önce macOS'ta geliştirici imzası, Windows'ta sürümün sağlama toplamı denetlenir. Arşivden ya da Scoop ile kurulan kopyalarda ve Linux paketlerinde bunun yerine indirme sayfası açılır. Menüdeki **Turn automatic update checks on or off** günlük bakışı kapatıp açar, **Check for updates** hemen bakar. GitHub'a giden soruda sizinle ya da dosyalarınızla ilgili bilgi yoktur. Terminal güncelleme aramaz.
 - Sıcaklık ve pil panelleri yalnızca makine bu değerleri bildiriyorsa görünür.
 
 | Tuş | İşlev |
